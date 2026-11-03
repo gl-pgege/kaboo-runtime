@@ -6,6 +6,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.1]
+
+### Fixed
+
+- **A failed tool result replays as failed.** A tool message whose result event
+  said `status: "error"` is saved with that `error`, so a reconnecting client
+  shows the call as failed instead of as a success.
+- **A call the run never answered is a failure.** The result the finalizer
+  writes for an open call, when a run is stopped, errors or was cut off by a
+  crash, carries `status: "error"` and "The run ended before this call
+  finished."
+
 ## [0.9.0]
 
 ### Added

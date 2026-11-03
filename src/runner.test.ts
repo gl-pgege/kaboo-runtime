@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 import { firstValueFrom, from, toArray, type Observable } from "rxjs";
 import { EventType, verifyEvents, type BaseEvent, type Message, type RunAgentInput } from "@ag-ui/client";
-import { KabooAgentRunner, createKabooRunner, MESSAGE_META_EVENT } from "./runner";
+import { KabooAgentRunner, createKabooRunner, MESSAGE_META_EVENT, withFailure } from "./runner";
 import { InMemoryThreadStore } from "./stores/memory";
 import type { StoredThread, ThreadStore } from "./store";
 
@@ -255,6 +255,53 @@ describe("KabooAgentRunner", () => {
     const stored = await store.readEvents("t1");
     expect(stored.map((e) => e.type)).toContain(EventType.ACTIVITY_SNAPSHOT);
     expect(runner.getThreadMessages("t1")).toHaveLength(1);
+  });
+
+  it("replays a failed result as failed", () => {
+    const saved = withFailure({
+      id: "m-1",
+      role: "tool",
+      toolCallId: "t-1",
+      content: '{"ok":false}',
+      metadata: { status: "error", error: "exit 127" },
+    } as Message);
+    expect(saved).toMatchObject({ error: "exit 127" });
+    const passed = { id: "m-2", role: "tool", toolCallId: "t-2", content: "{}", metadata: { status: "success" } } as Message;
+    expect(withFailure(passed)).toBe(passed);
+  });
+
+  it("saves the messages of a run with each failed tool result's error", async () => {
+    const store = new InMemoryThreadStore();
+    const runner = new KabooAgentRunner(store);
+    const events: BaseEvent[] = [
+      { type: EventType.RUN_STARTED, threadId: "t1", runId: "r1" } as BaseEvent,
+      { type: EventType.RUN_FINISHED, threadId: "t1", runId: "r1" } as BaseEvent,
+    ];
+    const agent = new FakeAgent(events, [
+      { id: "m1", role: "tool", toolCallId: "c1", content: '{"ok":false}', metadata: { status: "error", error: "exit 127" } } as Message,
+    ]);
+
+    await collect(runner.run(runReq("t1", agent, input())));
+
+    expect(await store.readMessages("t1")).toEqual([expect.objectContaining({ id: "m1", error: "exit 127" })]);
+  });
+
+  it("closes a call the run never answered as failed", async () => {
+    const store = new InMemoryThreadStore();
+    const runner = new KabooAgentRunner(store);
+    const events: BaseEvent[] = [
+      { type: EventType.RUN_STARTED, threadId: "t1", runId: "r1" } as BaseEvent,
+      { type: EventType.TOOL_CALL_START, toolCallId: "c1", toolCallName: "dashboard-studio___health" } as BaseEvent,
+      { type: EventType.TOOL_CALL_END, toolCallId: "c1" } as BaseEvent,
+    ];
+    const agent = new FakeAgent(events);
+
+    const emitted = await collect(runner.run(runReq("t1", agent, input())));
+
+    const closed = emitted.find((event) => event.type === EventType.TOOL_CALL_RESULT) as BaseEvent & {
+      metadata?: Record<string, unknown>;
+    };
+    expect(closed?.metadata).toEqual({ status: "error", error: "The run ended before this call finished." });
   });
 
   it("replays the full stored log on connect", async () => {

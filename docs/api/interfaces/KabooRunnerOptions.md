@@ -4,7 +4,7 @@
 
 # Interface: KabooRunnerOptions
 
-Defined in: [src/runner.ts:294](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L294)
+Defined in: [src/runner.ts:310](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L310)
 
 Options for [KabooAgentRunner](../classes/KabooAgentRunner.md) / [createKabooRunner](../functions/createKabooRunner.md).
 
@@ -14,7 +14,7 @@ Options for [KabooAgentRunner](../classes/KabooAgentRunner.md) / [createKabooRun
 
 > `optional` **accessPolicy?**: [`KabooAccessPolicy`](KabooAccessPolicy.md)
 
-Defined in: [src/runner.ts:298](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L298)
+Defined in: [src/runner.ts:314](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L314)
 
 Ownership hooks — see [KabooAccessPolicy](KabooAccessPolicy.md).
 
@@ -24,7 +24,7 @@ Ownership hooks — see [KabooAccessPolicy](KabooAccessPolicy.md).
 
 > `optional` **approvals?**: [`KabooApprovalOptions`](KabooApprovalOptions.md)
 
-Defined in: [src/runner.ts:306](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L306)
+Defined in: [src/runner.ts:322](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L322)
 
 Remembered tool approvals — see [KabooApprovalOptions](KabooApprovalOptions.md).
 
@@ -34,7 +34,7 @@ Remembered tool approvals — see [KabooApprovalOptions](KabooApprovalOptions.md
 
 > `optional` **enrich?**: (`context`) => [`KabooEnrichment`](KabooEnrichment.md) \| `Promise`\<[`KabooEnrichment`](KabooEnrichment.md)\>
 
-Defined in: [src/runner.ts:304](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L304)
+Defined in: [src/runner.ts:320](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L320)
 
 Add what the host vouches for to a run — run-scoped credentials, the
 tenant, a composed workflow, a server-owned state value. Awaited before
@@ -56,7 +56,7 @@ the run starts; if it throws, the run ends with an error.
 
 > `optional` **maxCachedThreads?**: `number`
 
-Defined in: [src/runner.ts:323](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L323)
+Defined in: [src/runner.ts:339](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L339)
 
 How many idle threads keep their messages and state in memory; the least
 recently used beyond it are dropped and read from the store again when a
@@ -68,7 +68,7 @@ run or connect needs them. Unlimited by default.
 
 > `optional` **onRunEnd?**: (`end`) => `void` \| `Promise`\<`void`\>
 
-Defined in: [src/runner.ts:317](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L317)
+Defined in: [src/runner.ts:333](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L333)
 
 Called once a run has ended, however it ended, when the agent is done
 rather than when the client's stream closes. Errors are reported to
@@ -90,7 +90,7 @@ rather than when the client's stream closes. Errors are reported to
 
 > `optional` **onStoreError?**: (`error`, `context`) => `void`
 
-Defined in: [src/runner.ts:296](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L296)
+Defined in: [src/runner.ts:312](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L312)
 
 Called when a store write fails, so hosts can log/observe.
 
@@ -120,7 +120,7 @@ Called when a store write fails, so hosts can log/observe.
 
 > `optional` **stateKeys?**: [`KabooStateKeys`](KabooStateKeys.md)
 
-Defined in: [src/runner.ts:311](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L311)
+Defined in: [src/runner.ts:327](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L327)
 
 Which state keys the server owns. Defaults to [DEFAULT\_STATE\_KEYS](../variables/DEFAULT_STATE_KEYS.md):
 kaboo-workflows' sessions hidden, its workspace visible.

@@ -109,6 +109,22 @@ function passThrough(agent: AgentRunnerRunRequest["agent"], input: RunAgentInput
  * Tools, state and `forwardedProps` stay out: they are large, already logged
  * elsewhere, or carry credentials.
  */
+const UNFINISHED = "The run ended before this call finished.";
+
+/** A tool message whose result event said it failed keeps that failure as `error` for replay. */
+export function withFailure(message: Message): Message {
+  const meta = (message as { metadata?: { status?: string; error?: string } }).metadata;
+  if (message.role !== "tool" || meta?.status !== "error" || message.error) return message;
+  return { ...message, error: meta.error ?? "The call failed." };
+}
+
+/** A tool result the finalizer writes for a call that never answered is a failure. */
+function unfinished(event: BaseEvent): BaseEvent {
+  return event.type === EventType.TOOL_CALL_RESULT
+    ? ({ ...event, metadata: { status: "error", error: UNFINISHED } } as BaseEvent)
+    : event;
+}
+
 function stampedInput(input: RunAgentInput, known: Message[]): RunAgentInput {
   const knownIds = new Set(known.map((m) => m.id));
   return {
@@ -735,7 +751,7 @@ export class KabooAgentRunner extends AgentRunner {
           await agent.runAgent({ ...mergedInput, runId: randomUUID(), resume: undefined }, { onEvent });
         }
         for (const event of finalizer.finalize({ stopRequested: record.stopRequested, protocolVersion })) {
-          accept(event);
+          accept(unfinished(event));
         }
       } catch (error) {
         outcome = "failed";
@@ -748,11 +764,11 @@ export class KabooAgentRunner extends AgentRunner {
           interruptionMessage: message,
           protocolVersion,
         })) {
-          send(event);
+          send(unfinished(event));
         }
       } finally {
         if (!unrecorded) {
-          record.messages = Array.isArray(agent.messages) ? [...agent.messages] : record.messages;
+          record.messages = Array.isArray(agent.messages) ? agent.messages.map(withFailure) : record.messages;
           record.updatedAt = Date.now();
         }
         record.hydrated = true;
@@ -873,7 +889,7 @@ export class KabooAgentRunner extends AgentRunner {
     }
     const finalizer = createRunEventFinalizer();
     for (const event of tail) finalizer.observe(event);
-    const appended = finalizer.finalize({});
+    const appended = finalizer.finalize({}).map(unfinished);
     const now = Date.now();
     for (const event of appended) {
       if (event.timestamp == null) event.timestamp = now;
