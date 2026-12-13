@@ -4,7 +4,7 @@
 
 # Interface: KabooRunEnd
 
-Defined in: [src/runner.ts:343](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L343)
+Defined in: [src/runner.ts:366](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L366)
 
 How a run ended, for [KabooRunnerOptions.onRunEnd](KabooRunnerOptions.md#onrunend).
 
@@ -14,7 +14,7 @@ How a run ended, for [KabooRunnerOptions.onRunEnd](KabooRunnerOptions.md#onrunen
 
 > **outcome**: `"finished"` \| `"failed"` \| `"stopped"`
 
-Defined in: [src/runner.ts:349](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L349)
+Defined in: [src/runner.ts:372](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L372)
 
 `finished`, `failed` (an error or a `RUN_ERROR`) or `stopped` (a stop request).
 
@@ -24,7 +24,7 @@ Defined in: [src/runner.ts:349](https://github.com/gl-pgege/kaboo-runtime/blob/m
 
 > **runId**: `string`
 
-Defined in: [src/runner.ts:347](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L347)
+Defined in: [src/runner.ts:370](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L370)
 
 The run's id, as the client sent it.
 
@@ -34,6 +34,6 @@ The run's id, as the client sent it.
 
 > **threadId**: `string`
 
-Defined in: [src/runner.ts:345](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L345)
+Defined in: [src/runner.ts:368](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L368)
 
 The thread the run belonged to.

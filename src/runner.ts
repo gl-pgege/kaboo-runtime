@@ -21,6 +21,7 @@ import { DEFAULT_STATE_KEYS, StateOwnership, type KabooStateKeys } from "./keys"
 import { replayableLog } from "./replay";
 import { applyStateDelta } from "./state";
 import { compactForReplay, mergeDeltas, type ThreadStore } from "./store";
+import type { RunSignal, ThreadFeed } from "./feed";
 
 /**
  * The agent as CopilotKit hands it over. CopilotKit pins its own
@@ -337,6 +338,28 @@ export interface KabooRunnerOptions {
    * run or connect needs them. Unlimited by default.
    */
   maxCachedThreads?: number;
+  /**
+   * Share runs with other instances of the runner that use the same store, so
+   * the host can run several of them behind a load balancer: any instance can
+   * stream, report and stop a run another instance holds, and two instances
+   * never run one thread at once. Without it, a run is visible only on the
+   * instance running it. See {@link ThreadFeed}.
+   */
+  feed?: ThreadFeed;
+  /** This instance's id in the feed. Defaults to a random id per runner. */
+  instanceId?: string;
+  /**
+   * How often, in milliseconds, this instance renews its claims on the threads
+   * it is running. Defaults to 5 seconds. Only used with a {@link KabooRunnerOptions.feed | feed}.
+   */
+  heartbeatMs?: number;
+  /**
+   * How long after a run ends, in milliseconds, its events are compacted. With
+   * a {@link KabooRunnerOptions.feed | feed} this defaults to 15 seconds, so
+   * an instance following the run reads its last events before compaction
+   * rewrites them; without one, compaction starts at once.
+   */
+  compactDelayMs?: number;
 }
 
 /** How a run ended, for {@link KabooRunnerOptions.onRunEnd}. */
@@ -364,6 +387,20 @@ export interface KabooEnrichment {
    */
   state?: Record<string, unknown>;
 }
+
+/** A connect stream following a run another instance holds. */
+interface Follower {
+  /** New events were announced. */
+  pull(): void;
+  /** The run's end was announced. */
+  end(): void;
+  /** Re-read and check the run is still live (after a resync, or on a timer). */
+  check(): void;
+  /** Stop following. */
+  cancel(): void;
+}
+
+const isTerminal = (event: BaseEvent) => event.type === EventType.RUN_FINISHED || event.type === EventType.RUN_ERROR;
 
 interface ThreadRuntime {
   agentId: string;
@@ -427,6 +464,10 @@ export class KabooAgentRunner extends AgentRunner {
   private readonly cache = new Map<string, ThreadRuntime>();
   private readonly sealing = new Set<string>();
   private readonly ownership: StateOwnership;
+  private readonly instanceId: string;
+  private readonly followers = new Map<string, Set<Follower>>();
+  private feedReady: Promise<void> | null = null;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
   /**
    * @param store - Where to persist and read each thread's event log.
@@ -438,6 +479,87 @@ export class KabooAgentRunner extends AgentRunner {
   ) {
     super();
     this.ownership = new StateOwnership(options.stateKeys ?? DEFAULT_STATE_KEYS);
+    this.instanceId = options.instanceId ?? randomUUID();
+  }
+
+  /** Start listening to the feed, once. Resolves without a feed. */
+  private listenToFeed(): Promise<void> {
+    const feed = this.options.feed;
+    if (!feed) return Promise.resolve();
+    if (!this.feedReady) {
+      this.feedReady = feed
+        .listen({
+          onAppend: (threadId) => {
+            for (const follower of this.followers.get(threadId) ?? []) follower.pull();
+          },
+          onRun: (signal) => this.onRemoteRun(signal),
+          onResync: () => {
+            for (const set of this.followers.values()) for (const follower of set) follower.check();
+          },
+        })
+        .catch((error) => {
+          this.feedReady = null;
+          throw error;
+        });
+    }
+    return this.feedReady;
+  }
+
+  /** Another instance started, ended or wants to stop a run. */
+  private onRemoteRun(signal: RunSignal): void {
+    if (signal.instanceId === this.instanceId) return;
+    const { threadId } = signal;
+    if (signal.kind === "stop") {
+      const record = this.cache.get(threadId);
+      if (record?.running && record.runId === signal.runId) void this.stopLocal(threadId, signal.runId);
+      return;
+    }
+    const record = this.getOrCreate(threadId, signal.agentId);
+    if (signal.agentId) record.agentId = signal.agentId;
+    record.ownerId = record.ownerId ?? this.resolveOwner(threadId);
+    record.hasEvents = true;
+    record.updatedAt = Date.now();
+    if (signal.kind === "end") {
+      for (const follower of this.followers.get(threadId) ?? []) follower.end();
+      // The run changed the thread's messages and state elsewhere: what this
+      // instance holds is stale.
+      if (!record.running && record.hydrated) {
+        record.hydrated = false;
+        void this.hydrateThread(threadId).catch((error) => this.reportStoreError(error, threadId, "hydrate"));
+      }
+    }
+  }
+
+  private feedError(threadId: string, op: string): (error: unknown) => void {
+    return (error) => this.reportStoreError(error, threadId, `feed ${op}`);
+  }
+
+  /** Renew this instance's claims while it runs anything. */
+  private startHeartbeat(): void {
+    const feed = this.options.feed;
+    if (!feed || this.heartbeatTimer) return;
+    this.heartbeatTimer = setInterval(() => {
+      const running = [...this.cache.entries()].filter(([, record]) => record.running).map(([id]) => id);
+      if (running.length === 0) {
+        if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+        this.heartbeatTimer = null;
+        return;
+      }
+      feed.heartbeat(this.instanceId, running).catch(this.feedError("*", "heartbeat"));
+    }, this.options.heartbeatMs ?? 5_000);
+    this.heartbeatTimer.unref?.();
+  }
+
+  /**
+   * Stop listening to the feed and stop renewing claims. Call it at shutdown,
+   * after {@link KabooAgentRunner.drain}. A no-op without a feed.
+   */
+  async close(): Promise<void> {
+    if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
+    this.heartbeatTimer = null;
+    for (const set of this.followers.values()) for (const follower of set) follower.cancel();
+    this.followers.clear();
+    await this.options.feed?.close();
   }
 
   /**
@@ -642,8 +764,13 @@ export class KabooAgentRunner extends AgentRunner {
     record.agentId = agent.agentId ?? record.agentId;
     record.ownerId = record.ownerId ?? this.resolveOwner(threadId);
 
+    const feed = this.options.feed;
+    let claimed = false;
     const persistence = new RunPersistence(
-      (batch) => this.store.appendEvents(threadId, record.agentId, mergeDeltas(batch), record.ownerId),
+      async (batch) => {
+        await this.store.appendEvents(threadId, record.agentId, mergeDeltas(batch), record.ownerId);
+        feed?.publishAppend(threadId, this.instanceId).catch(this.feedError(threadId, "append"));
+      },
       (error) => this.reportStoreError(error, threadId, "persist"),
     );
     let outcome: KabooRunEnd["outcome"] = "finished";
@@ -681,6 +808,7 @@ export class KabooAgentRunner extends AgentRunner {
     let protocolVersion: string | undefined;
     let started = false;
     let unrecorded = false;
+    let conflict = false;
     const opened = (event: BaseEvent) => {
       if (event.timestamp == null) event.timestamp = Date.now();
       if (event.type === EventType.RUN_STARTED) {
@@ -712,6 +840,18 @@ export class KabooAgentRunner extends AgentRunner {
 
     const runAgent = async () => {
       try {
+        if (feed) {
+          await this.listenToFeed();
+          claimed = await feed.claimRun(threadId, input.runId, this.instanceId);
+          if (!claimed) {
+            conflict = true;
+            throw new Error(`Thread ${threadId} is already running`);
+          }
+          this.startHeartbeat();
+          feed
+            .publishRun({ kind: "start", threadId, runId: input.runId, instanceId: this.instanceId, agentId: record.agentId })
+            .catch(this.feedError(threadId, "start"));
+        }
         await this.hydrateThread(threadId);
         const persisted = record.state ?? (await this.store.readState(threadId));
         const prepared = await this.prepareInput(threadId, record, input, persisted);
@@ -756,7 +896,7 @@ export class KabooAgentRunner extends AgentRunner {
       } catch (error) {
         outcome = "failed";
         const message = error instanceof Error ? error.message : String(error);
-        unrecorded = !started && Array.isArray(input.resume) && input.resume.length > 0;
+        unrecorded = conflict || (!started && Array.isArray(input.resume) && input.resume.length > 0);
         const send = unrecorded ? announce : accept;
         if (!started) send({ type: EventType.RUN_STARTED, threadId, runId: input.runId } as BaseEvent);
         for (const event of finalizer.finalize({
@@ -771,7 +911,8 @@ export class KabooAgentRunner extends AgentRunner {
           record.messages = Array.isArray(agent.messages) ? agent.messages.map(withFailure) : record.messages;
           record.updatedAt = Date.now();
         }
-        record.hydrated = true;
+        // A run refused for another instance's claim never read the thread.
+        if (!conflict) record.hydrated = true;
         await persistence.drain();
         if (!unrecorded) {
           try {
@@ -781,6 +922,14 @@ export class KabooAgentRunner extends AgentRunner {
           }
         }
         if (record.stopRequested) outcome = "stopped";
+        if (feed && claimed) {
+          // Released before the end is announced, so an instance that hears it
+          // and checks finds the thread free.
+          await feed.releaseRun(threadId, input.runId, this.instanceId).catch(this.feedError(threadId, "release"));
+          feed
+            .publishRun({ kind: "end", threadId, runId: input.runId, instanceId: this.instanceId })
+            .catch(this.feedError(threadId, "end"));
+        }
         record.running = false;
         record.stopRequested = false;
         record.agent = null;
@@ -789,9 +938,13 @@ export class KabooAgentRunner extends AgentRunner {
         persistence.complete();
         out.complete();
         if (!unrecorded) {
-          void this.store
-            .compactRun(threadId, input.runId)
-            .catch((error) => this.reportStoreError(error, threadId, "compact"));
+          const compact = () =>
+            void this.store
+              .compactRun(threadId, input.runId)
+              .catch((error) => this.reportStoreError(error, threadId, "compact"));
+          const delay = this.options.compactDelayMs ?? (feed ? 15_000 : 0);
+          if (delay > 0) setTimeout(compact, delay).unref?.();
+          else compact();
         }
         const onRunEnd = this.options.onRunEnd;
         if (onRunEnd) {
@@ -825,6 +978,7 @@ export class KabooAgentRunner extends AgentRunner {
     const { threadId } = request;
     return new Observable<BaseEvent>((subscriber) => {
       let liveSub: Subscription | null = null;
+      let follower: Follower | null = null;
       let cancelled = false;
       const send = (event: BaseEvent) => {
         const visible = this.ownership.visible(event);
@@ -851,6 +1005,16 @@ export class KabooAgentRunner extends AgentRunner {
               run.resume();
             }
           } else {
+            const feed = this.options.feed;
+            if (feed) {
+              await this.listenToFeed();
+              const live = await feed.liveRun(threadId);
+              if (cancelled) return;
+              if (live && live.instanceId !== this.instanceId) {
+                follower = this.follow(threadId, feed, send, subscriber);
+                return;
+              }
+            }
             const stored = await this.store.readEvents(threadId);
             if (cancelled) return;
             const sealed = this.sealDanglingRun(threadId, stored);
@@ -864,8 +1028,109 @@ export class KabooAgentRunner extends AgentRunner {
       return () => {
         cancelled = true;
         liveSub?.unsubscribe();
+        follower?.cancel();
       };
     });
+  }
+
+  /**
+   * Stream a run another instance holds: the stored log first, then each batch
+   * as the feed announces it, until the run's terminal event. If the run ends
+   * without one reaching the log (its instance crashed, or its claim lapsed),
+   * the stream is closed the way a dangling run is sealed on replay.
+   */
+  private follow(
+    threadId: string,
+    feed: ThreadFeed,
+    send: (event: BaseEvent) => void,
+    subscriber: { complete: () => void; error: (error: unknown) => void },
+  ): Follower {
+    let lastSeq = 0;
+    let done = false;
+    let finalizer = createRunEventFinalizer();
+    let chain: Promise<void> = Promise.resolve();
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const set = this.followers.get(threadId) ?? new Set<Follower>();
+    this.followers.set(threadId, set);
+
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (timer) clearInterval(timer);
+      set.delete(follower);
+      if (set.size === 0) this.followers.delete(threadId);
+    };
+    const queue = (work: () => Promise<void>) => {
+      chain = chain.then(async () => {
+        if (done) return;
+        try {
+          await work();
+        } catch (error) {
+          finish();
+          subscriber.error(error);
+        }
+      });
+    };
+    const read = async (first: boolean) => {
+      const rows = await feed.readEventsAfter(threadId, lastSeq);
+      if (done || rows.length === 0) return;
+      lastSeq = rows[rows.length - 1].seq;
+      const events = rows.map((row) => row.event);
+      if (first) {
+        let start = -1;
+        for (let i = events.length - 1; i >= 0; i--) {
+          if (events[i].type === EventType.RUN_STARTED) {
+            start = i;
+            break;
+          }
+        }
+        for (const event of replayableLog(events)) send(event);
+        for (const event of start === -1 ? [] : events.slice(start)) finalizer.observe(event);
+        if (start !== -1 && events.slice(start).some(isTerminal)) {
+          finish();
+          subscriber.complete();
+        }
+        return;
+      }
+      for (const event of events) {
+        if (event.type === EventType.RUN_STARTED) finalizer = createRunEventFinalizer();
+        finalizer.observe(event);
+        send(event);
+        if (isTerminal(event)) {
+          finish();
+          subscriber.complete();
+          return;
+        }
+      }
+    };
+    const settle = async () => {
+      await read(false);
+      if (done || (await feed.liveRun(threadId)) !== null) return;
+      // Ended without a terminal event in the log: read once more for a
+      // straggling batch, then close what the run left open.
+      await read(false);
+      if (done) return;
+      const now = Date.now();
+      for (const event of finalizer.finalize({}).map(unfinished)) {
+        if (event.timestamp == null) event.timestamp = now;
+        send(event);
+      }
+      finish();
+      subscriber.complete();
+    };
+
+    const follower: Follower = {
+      pull: () => queue(() => read(false)),
+      end: () => queue(settle),
+      check: () => queue(settle),
+      cancel: finish,
+    };
+    set.add(follower);
+    queue(() => read(true));
+    // Catches an instance that dies without announcing the end.
+    timer = setInterval(() => follower.check(), (this.options.heartbeatMs ?? 5_000) * 2);
+    timer.unref?.();
+    return follower;
   }
 
   /**
@@ -911,8 +1176,11 @@ export class KabooAgentRunner extends AgentRunner {
    * @param request - The is-running request (`threadId`).
    * @returns `true` while a run is active, otherwise `false`.
    */
-  isRunning(request: AgentRunnerIsRunningRequest): Promise<boolean> {
-    return Promise.resolve(this.cache.get(request.threadId)?.running ?? false);
+  async isRunning(request: AgentRunnerIsRunningRequest): Promise<boolean> {
+    if (this.cache.get(request.threadId)?.running) return true;
+    const feed = this.options.feed;
+    if (!feed) return false;
+    return (await feed.liveRun(request.threadId)) !== null;
   }
 
   /**
@@ -922,7 +1190,21 @@ export class KabooAgentRunner extends AgentRunner {
    * @returns `true` if a stop was initiated; `false` when nothing is running,
    * `runId` names another run, a stop was already requested, or the abort threw.
    */
-  stop(request: AgentRunnerStopRequest): Promise<boolean | undefined> {
+  async stop(request: AgentRunnerStopRequest): Promise<boolean | undefined> {
+    const record = this.cache.get(request.threadId);
+    if (record?.running) return this.stopLocal(request.threadId, request.runId);
+    const feed = this.options.feed;
+    if (!feed) return false;
+    const live = await feed.liveRun(request.threadId);
+    if (!live || live.instanceId === this.instanceId) return false;
+    if (request.runId !== undefined && live.runId !== request.runId) return false;
+    await this.listenToFeed();
+    await feed.publishRun({ kind: "stop", threadId: request.threadId, runId: live.runId, instanceId: this.instanceId });
+    return true;
+  }
+
+  private stopLocal(threadId: string, runId: string | undefined): Promise<boolean> {
+    const request = { threadId, runId };
     const record = this.cache.get(request.threadId);
     if (!record || !record.running || record.stopRequested) return Promise.resolve(false);
     if (request.runId !== undefined && record.runId !== request.runId) return Promise.resolve(false);
