@@ -6,6 +6,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.10.0]
+
+### Added
+
+- **Several instances can share runs.** Pass a `feed` (`PostgresThreadFeed`, or
+  your own `ThreadFeed`) and any instance behind a load balancer can stream,
+  report and stop a run another instance holds. A thread runs on one instance
+  at a time: the instance claims it and renews the claim with heartbeats, and
+  a claim whose instance died lapses. When a run ends, the other instances
+  read the thread's messages and state again. See "Several instances" in
+  [Thread stores](docs/thread-stores.md).
+- **`close()`** stops listening to the feed and renewing claims, for shutdown.
+- **`heartbeatMs`**, **`instanceId`** and **`compactDelayMs`** runner options.
+
+### Fixed
+
+- **A run on another instance is no longer sealed as crashed.** Without a
+  feed, nothing changes: a runner still only knows the runs it holds.
+
 ## [0.9.1]
 
 ### Fixed

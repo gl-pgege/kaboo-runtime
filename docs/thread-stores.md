@@ -102,3 +102,48 @@ Passing neither `dsn` nor `pool` throws.
 - **Dev / tests / demo:** `InMemoryThreadStore`.
 - **Production / durable:** `PostgresThreadStore`.
 - **Anything else:** a [custom store](custom-store.md).
+
+## Several instances
+
+One runner keeps a thread's live run in its own memory, so on its own it only
+works as a single process: a client whose `connect` reaches another instance
+sees the stored log and nothing after it, and that instance would take the run
+for one that crashed. Give every instance a `feed` to run several behind a
+load balancer:
+
+```ts
+import { createKabooRunner, PostgresThreadFeed, PostgresThreadStore } from "@pgege/kaboo-runtime";
+
+const dsn = process.env.DATABASE_URL;
+const runner = createKabooRunner(new PostgresThreadStore({ dsn }), {
+  feed: new PostgresThreadFeed({ dsn }),
+});
+
+// At shutdown, after the runs in flight have ended:
+await runner.drain();
+await runner.close();
+```
+
+With a feed:
+
+- **A run belongs to one instance.** It claims the thread in `kaboo_thread_runs`
+  and renews the claim every `heartbeatMs` (5 seconds). A second run of the
+  thread, on any instance, ends at once with "already running". A claim that
+  stops being renewed (its instance died) lapses after `staleAfterMs`
+  (20 seconds) and the thread can run again.
+- **Any instance can stream it.** `connect` on another instance replays the log
+  and then reads each batch as the running instance announces it with
+  `NOTIFY`, until the run's terminal event. If the run ends without one (its
+  instance died), the stream is closed the way a dangling run is sealed.
+- **Any instance can report and stop it.** `isRunning` checks the claim, and
+  `stop` asks the instance holding it to stop it.
+- **Caches stay current.** When a run ends, the other instances read that
+  thread's messages and state again.
+- **Compaction waits.** A finished run is compacted `compactDelayMs`
+  (15 seconds) after it ends, so instances following it read its last events
+  first.
+
+The feed listens on a connection of its own for as long as it runs. Connect it
+directly or through a session-mode pooler: a transaction-mode pooler does not
+deliver notifications. To share runs through something other than Postgres,
+implement `ThreadFeed`.

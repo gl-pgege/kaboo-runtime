@@ -4,7 +4,7 @@
 
 # Class: KabooAgentRunner
 
-Defined in: [src/runner.ts:423](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L423)
+Defined in: [src/runner.ts:460](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L460)
 
 A CopilotKit `AgentRunner` that persists the full AG-UI event log to a
 pluggable [ThreadStore](../interfaces/ThreadStore.md) and replays it verbatim on reconnect. Drop it
@@ -53,7 +53,7 @@ const runtime = new CopilotRuntime({
 
 > **new KabooAgentRunner**(`store`, `options?`): `KabooAgentRunner`
 
-Defined in: [src/runner.ts:435](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L435)
+Defined in: [src/runner.ts:476](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L476)
 
 #### Parameters
 
@@ -83,7 +83,7 @@ Optional hooks (e.g. [KabooRunnerOptions.onStoreError](../interfaces/KabooRunner
 
 > **clearThreads**(): `void`
 
-Defined in: [src/runner.ts:1040](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1040)
+Defined in: [src/runner.ts:1322](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1322)
 
 Clear the in-memory index and the backing store (all threads). Store errors
 are routed to [KabooRunnerOptions.onStoreError](../interfaces/KabooRunnerOptions.md#onstoreerror). Throws when the
@@ -95,11 +95,26 @@ access policy sets `allowClearAll: false`.
 
 ***
 
+### close()
+
+> **close**(): `Promise`\<`void`\>
+
+Defined in: [src/runner.ts:557](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L557)
+
+Stop listening to the feed and stop renewing claims. Call it at shutdown,
+after [KabooAgentRunner.drain](#drain). A no-op without a feed.
+
+#### Returns
+
+`Promise`\<`void`\>
+
+***
+
 ### connect()
 
 > **connect**(`request`): `Observable`\<`BaseEvent`\>
 
-Defined in: [src/runner.ts:824](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L824)
+Defined in: [src/runner.ts:977](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L977)
 
 Replay a thread's stored event log, then tee any in-flight run so a
 reconnecting client sees prior turns followed by live events, without
@@ -135,7 +150,7 @@ An observable that emits the stored log and, if running, live events.
 
 > **drain**(`timeoutMs?`): `Promise`\<`boolean`\>
 
-Defined in: [src/runner.ts:469](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L469)
+Defined in: [src/runner.ts:591](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L591)
 
 Wait for every run in flight to end, for at most `timeoutMs`, so a host
 shutting down does not cut runs off. Resolves `true` when none is left.
@@ -160,7 +175,7 @@ Whether every run ended in time.
 
 > **getThreadEvents**(`threadId`): `BaseEvent`[]
 
-Defined in: [src/runner.ts:995](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L995)
+Defined in: [src/runner.ts:1277](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1277)
 
 Get the not-yet-persisted tail of a thread's in-flight run.
 
@@ -189,7 +204,7 @@ A copy of the in-flight run's unpersisted events (empty when idle).
 
 > **getThreadMessages**(`threadId`): `Message`[]
 
-Defined in: [src/runner.ts:980](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L980)
+Defined in: [src/runner.ts:1262](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1262)
 
 Get a thread's derived message snapshot from the in-memory index.
 
@@ -213,7 +228,7 @@ A copy of the thread's messages (empty when unknown).
 
 > **getThreadState**(`threadId`): `Record`\<`string`, `unknown`\> \| `null`
 
-Defined in: [src/runner.ts:1007](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1007)
+Defined in: [src/runner.ts:1289](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1289)
 
 Get a thread's latest state as the browser may see it, folded
 incrementally as runs stream and hydrated from the store on cold start.
@@ -238,7 +253,7 @@ The latest state without hidden keys, or `null` when unknown or never emitted.
 
 > **hydrate**(): `Promise`\<`void`\>
 
-Defined in: [src/runner.ts:449](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L449)
+Defined in: [src/runner.ts:571](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L571)
 
 Warm the in-memory index from the store so the synchronous thread-query
 methods (`listThreads`, `getThreadMessages`, ...) work after a cold start.
@@ -255,7 +270,7 @@ event log. Optional: `run`/`connect` also hydrate their own thread lazily.
 
 > **isRunning**(`request`): `Promise`\<`boolean`\>
 
-Defined in: [src/runner.ts:914](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L914)
+Defined in: [src/runner.ts:1179](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1179)
 
 Report whether a thread currently has a run in flight.
 
@@ -283,7 +298,7 @@ The is-running request (`threadId`).
 
 > **listGrants**(`ownerId`): `Promise`\<[`ToolGrant`](../interfaces/ToolGrant.md)[]\>
 
-Defined in: [src/runner.ts:1019](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1019)
+Defined in: [src/runner.ts:1301](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1301)
 
 List the approvals an owner has remembered, newest first, for a settings
 page. Empty when no [grant store](../interfaces/KabooApprovalOptions.md#grants) is
@@ -309,7 +324,7 @@ The owner's grants across agents and threads.
 
 > **listThreads**(): `LocalThreadEndpointRecord`[]
 
-Defined in: [src/runner.ts:958](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L958)
+Defined in: [src/runner.ts:1240](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1240)
 
 List threads that have at least one event, most recently updated first, as
 CopilotKit `LocalThreadEndpointRecord`s. Served synchronously from the
@@ -334,7 +349,7 @@ The thread records for CopilotKit's thread-list endpoint.
 
 > **revokeGrant**(`ownerId`, `id`): `Promise`\<`void`\>
 
-Defined in: [src/runner.ts:1031](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1031)
+Defined in: [src/runner.ts:1313](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1313)
 
 Revoke one of the owner's remembered approvals. Later calls of that tool
 ask again. A no-op without a grant store, or for a grant someone else owns.
@@ -363,7 +378,7 @@ The grant's id, from [KabooAgentRunner.listGrants](#listgrants).
 
 > **run**(`request`): `Observable`\<`BaseEvent`\>
 
-Defined in: [src/runner.ts:631](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L631)
+Defined in: [src/runner.ts:753](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L753)
 
 Run an agent for a thread, streaming its AG-UI events. The thread's
 persisted state is injected into `input.state` first. Events are persisted
@@ -401,7 +416,7 @@ An observable of the run's events (also mirrored to `connect`).
 
 > **stop**(`request`): `Promise`\<`boolean` \| `undefined`\>
 
-Defined in: [src/runner.ts:925](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L925)
+Defined in: [src/runner.ts:1193](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1193)
 
 Request cancellation of a thread's in-flight run by aborting its agent.
 

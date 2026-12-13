@@ -4,7 +4,7 @@
 
 # Interface: MessageMeta
 
-Defined in: [src/runner.ts:42](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L42)
+Defined in: [src/runner.ts:43](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L43)
 
 Payload of a [MESSAGE\_META\_EVENT](../variables/MESSAGE_META_EVENT.md) `CUSTOM` event.
 
@@ -14,7 +14,7 @@ Payload of a [MESSAGE\_META\_EVENT](../variables/MESSAGE_META_EVENT.md) `CUSTOM`
 
 > **createdAt**: `number`
 
-Defined in: [src/runner.ts:48](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L48)
+Defined in: [src/runner.ts:49](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L49)
 
 Wall-clock time the run accepted the message, epoch milliseconds.
 
@@ -24,7 +24,7 @@ Wall-clock time the run accepted the message, epoch milliseconds.
 
 > **messageId**: `string`
 
-Defined in: [src/runner.ts:44](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L44)
+Defined in: [src/runner.ts:45](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L45)
 
 Id of the input message this metadata describes.
 
@@ -34,7 +34,7 @@ Id of the input message this metadata describes.
 
 > `optional` **references?**: `unknown`[]
 
-Defined in: [src/runner.ts:53](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L53)
+Defined in: [src/runner.ts:54](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L54)
 
 The `state.kaboo_references` the message was sent with, attached to the
 newest user message of the run. Absent when none were staged.
@@ -45,6 +45,6 @@ newest user message of the run. Absent when none were staged.
 
 > **role**: `string`
 
-Defined in: [src/runner.ts:46](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L46)
+Defined in: [src/runner.ts:47](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L47)
 
 Role of that message (currently always `"user"`).
