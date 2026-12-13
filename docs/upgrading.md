@@ -8,6 +8,36 @@ The kaboo libraries can be upgraded in any order; features that span the stack
 light up once every piece is upgraded — see
 [Upgrading the stack](https://gl-pgege.github.io/kaboo-docs/start-here/#upgrading-the-stack).
 
+## 0.10
+
+Nothing changes unless you pass a `feed`. A host that runs more than one
+instance of the runner behind a load balancer should.
+
+### Several instances share runs through a feed
+
+**Who:** hosts running more than one instance on the same store.
+
+Without a feed, a `connect` that reaches an instance other than the one running
+the agent replays the log and stops, and that instance takes the run for a
+crashed one. Give each instance a feed, and close it at shutdown:
+
+```diff
+  const runner = createKabooRunner(new PostgresThreadStore({ dsn }), {
++   feed: new PostgresThreadFeed({ dsn }),
+    enrich,
+  });
+  // shutdown
+  await runner.drain();
++ await runner.close();
+```
+
+`PostgresThreadFeed` creates `kaboo_thread_runs` on its first connection; a
+host that migrates its schema should create it first (the statement is in
+[Thread stores](thread-stores.md#several-instances)). It listens on a
+connection of its own, which a transaction-mode pooler cannot carry. With a
+feed, a finished run is compacted 15 seconds after it ends instead of at once
+(`compactDelayMs`).
+
 ## 0.8
 
 0.8 follows kaboo-workflows 0.29 onto AG-UI's own events and state. Upgrade the

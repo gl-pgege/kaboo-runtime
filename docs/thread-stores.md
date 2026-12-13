@@ -143,6 +143,18 @@ With a feed:
   (15 seconds) after it ends, so instances following it read its last events
   first.
 
+`PostgresThreadFeed` creates its table on its first connection. A host whose
+migrations must own the schema creates it first, with the same statement:
+
+```sql
+CREATE TABLE IF NOT EXISTS kaboo_thread_runs (
+  thread_id text PRIMARY KEY,
+  run_id text NOT NULL,
+  instance_id text NOT NULL,
+  heartbeat_at timestamptz NOT NULL DEFAULT now()
+);
+```
+
 The feed listens on a connection of its own for as long as it runs. Connect it
 directly or through a session-mode pooler: a transaction-mode pooler does not
 deliver notifications. To share runs through something other than Postgres,

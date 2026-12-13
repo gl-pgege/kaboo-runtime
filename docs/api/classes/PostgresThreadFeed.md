@@ -4,7 +4,7 @@
 
 # Class: PostgresThreadFeed
 
-Defined in: src/stores/postgres-feed.ts:52
+Defined in: [src/stores/postgres-feed.ts:52](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/stores/postgres-feed.ts#L52)
 
 [ThreadFeed](../interfaces/ThreadFeed.md) over Postgres: claims live in `kaboo_thread_runs`, and
 instances tell each other about appends and runs with `NOTIFY`. A
@@ -37,7 +37,7 @@ const runner = createKabooRunner(new PostgresThreadStore({ dsn }), {
 
 > **new PostgresThreadFeed**(`options`): `PostgresThreadFeed`
 
-Defined in: src/stores/postgres-feed.ts:65
+Defined in: [src/stores/postgres-feed.ts:65](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/stores/postgres-feed.ts#L65)
 
 #### Parameters
 
@@ -55,7 +55,7 @@ Defined in: src/stores/postgres-feed.ts:65
 
 > **claimRun**(`threadId`, `runId`, `instanceId`): `Promise`\<`boolean`\>
 
-Defined in: src/stores/postgres-feed.ts:191
+Defined in: [src/stores/postgres-feed.ts:191](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/stores/postgres-feed.ts#L191)
 
 Claim a thread for a run. Resolves `false` when another live claim holds
 it; a lapsed claim is taken over.
@@ -88,7 +88,7 @@ it; a lapsed claim is taken over.
 
 > **close**(): `Promise`\<`void`\>
 
-Defined in: src/stores/postgres-feed.ts:241
+Defined in: [src/stores/postgres-feed.ts:241](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/stores/postgres-feed.ts#L241)
 
 Stop listening and release the feed's connection.
 
@@ -106,7 +106,7 @@ Stop listening and release the feed's connection.
 
 > **heartbeat**(`instanceId`, `threadIds`): `Promise`\<`void`\>
 
-Defined in: src/stores/postgres-feed.ts:213
+Defined in: [src/stores/postgres-feed.ts:213](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/stores/postgres-feed.ts#L213)
 
 Keep this instance's claims on these threads alive.
 
@@ -134,7 +134,7 @@ Keep this instance's claims on these threads alive.
 
 > **listen**(`handlers`): `Promise`\<`void`\>
 
-Defined in: src/stores/postgres-feed.ts:119
+Defined in: [src/stores/postgres-feed.ts:119](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/stores/postgres-feed.ts#L119)
 
 Start receiving other instances' signals. Called once per runner.
 
@@ -158,7 +158,7 @@ Start receiving other instances' signals. Called once per runner.
 
 > **liveRun**(`threadId`): `Promise`\<[`LiveRun`](../interfaces/LiveRun.md) \| `null`\>
 
-Defined in: src/stores/postgres-feed.ts:222
+Defined in: [src/stores/postgres-feed.ts:222](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/stores/postgres-feed.ts#L222)
 
 The live claim on a thread, or `null` when it is not running anywhere.
 
@@ -182,7 +182,7 @@ The live claim on a thread, or `null` when it is not running anywhere.
 
 > **publishAppend**(`threadId`, `instanceId`): `Promise`\<`void`\>
 
-Defined in: src/stores/postgres-feed.ts:183
+Defined in: [src/stores/postgres-feed.ts:183](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/stores/postgres-feed.ts#L183)
 
 Announce that events were stored for a thread.
 
@@ -210,7 +210,7 @@ Announce that events were stored for a thread.
 
 > **publishRun**(`signal`): `Promise`\<`void`\>
 
-Defined in: src/stores/postgres-feed.ts:187
+Defined in: [src/stores/postgres-feed.ts:187](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/stores/postgres-feed.ts#L187)
 
 Announce a run starting, ending or being asked to stop.
 
@@ -234,7 +234,7 @@ Announce a run starting, ending or being asked to stop.
 
 > **readEventsAfter**(`threadId`, `afterSeq`): `Promise`\<[`StoredEvent`](../interfaces/StoredEvent.md)[]\>
 
-Defined in: src/stores/postgres-feed.ts:232
+Defined in: [src/stores/postgres-feed.ts:232](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/stores/postgres-feed.ts#L232)
 
 The thread's stored events after `afterSeq`, in order.
 
@@ -262,7 +262,7 @@ The thread's stored events after `afterSeq`, in order.
 
 > **releaseRun**(`threadId`, `runId`, `instanceId`): `Promise`\<`void`\>
 
-Defined in: src/stores/postgres-feed.ts:204
+Defined in: [src/stores/postgres-feed.ts:204](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/stores/postgres-feed.ts#L204)
 
 Give up a claim, if this instance still holds it for this run.
 

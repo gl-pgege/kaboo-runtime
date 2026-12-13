@@ -4,7 +4,7 @@
 
 # Interface: ThreadFeed
 
-Defined in: src/feed.ts:59
+Defined in: [src/feed.ts:59](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L59)
 
 Lets several runner instances share one store, so that the instance a
 client reaches does not have to be the one running the agent.
@@ -24,7 +24,7 @@ announced, and ask that instance to stop it. A claim whose heartbeats stop
 
 > **claimRun**(`threadId`, `runId`, `instanceId`): `Promise`\<`boolean`\>
 
-Defined in: src/feed.ts:70
+Defined in: [src/feed.ts:70](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L70)
 
 Claim a thread for a run. Resolves `false` when another live claim holds
 it; a lapsed claim is taken over.
@@ -53,7 +53,7 @@ it; a lapsed claim is taken over.
 
 > **close**(): `Promise`\<`void`\>
 
-Defined in: src/feed.ts:80
+Defined in: [src/feed.ts:80](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L80)
 
 Stop listening and release the feed's connection.
 
@@ -67,7 +67,7 @@ Stop listening and release the feed's connection.
 
 > **heartbeat**(`instanceId`, `threadIds`): `Promise`\<`void`\>
 
-Defined in: src/feed.ts:74
+Defined in: [src/feed.ts:74](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L74)
 
 Keep this instance's claims on these threads alive.
 
@@ -91,7 +91,7 @@ Keep this instance's claims on these threads alive.
 
 > **listen**(`handlers`): `Promise`\<`void`\>
 
-Defined in: src/feed.ts:61
+Defined in: [src/feed.ts:61](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L61)
 
 Start receiving other instances' signals. Called once per runner.
 
@@ -111,7 +111,7 @@ Start receiving other instances' signals. Called once per runner.
 
 > **liveRun**(`threadId`): `Promise`\<[`LiveRun`](LiveRun.md) \| `null`\>
 
-Defined in: src/feed.ts:76
+Defined in: [src/feed.ts:76](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L76)
 
 The live claim on a thread, or `null` when it is not running anywhere.
 
@@ -131,7 +131,7 @@ The live claim on a thread, or `null` when it is not running anywhere.
 
 > **publishAppend**(`threadId`, `instanceId`): `Promise`\<`void`\>
 
-Defined in: src/feed.ts:63
+Defined in: [src/feed.ts:63](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L63)
 
 Announce that events were stored for a thread.
 
@@ -155,7 +155,7 @@ Announce that events were stored for a thread.
 
 > **publishRun**(`signal`): `Promise`\<`void`\>
 
-Defined in: src/feed.ts:65
+Defined in: [src/feed.ts:65](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L65)
 
 Announce a run starting, ending or being asked to stop.
 
@@ -175,7 +175,7 @@ Announce a run starting, ending or being asked to stop.
 
 > **readEventsAfter**(`threadId`, `afterSeq`): `Promise`\<[`StoredEvent`](StoredEvent.md)[]\>
 
-Defined in: src/feed.ts:78
+Defined in: [src/feed.ts:78](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L78)
 
 The thread's stored events after `afterSeq`, in order.
 
@@ -199,7 +199,7 @@ The thread's stored events after `afterSeq`, in order.
 
 > **releaseRun**(`threadId`, `runId`, `instanceId`): `Promise`\<`void`\>
 
-Defined in: src/feed.ts:72
+Defined in: [src/feed.ts:72](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L72)
 
 Give up a claim, if this instance still holds it for this run.
 

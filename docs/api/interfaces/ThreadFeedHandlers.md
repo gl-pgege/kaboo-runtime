@@ -4,7 +4,7 @@
 
 # Interface: ThreadFeedHandlers
 
-Defined in: src/feed.ts:37
+Defined in: [src/feed.ts:37](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L37)
 
 What a [ThreadFeed](ThreadFeed.md) calls when another instance publishes.
 
@@ -14,7 +14,7 @@ What a [ThreadFeed](ThreadFeed.md) calls when another instance publishes.
 
 > **onAppend**(`threadId`): `void`
 
-Defined in: src/feed.ts:39
+Defined in: [src/feed.ts:39](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L39)
 
 New events were stored for a thread.
 
@@ -34,7 +34,7 @@ New events were stored for a thread.
 
 > **onResync**(): `void`
 
-Defined in: src/feed.ts:43
+Defined in: [src/feed.ts:43](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L43)
 
 The feed reconnected and may have missed signals: re-read what matters.
 
@@ -48,7 +48,7 @@ The feed reconnected and may have missed signals: re-read what matters.
 
 > **onRun**(`signal`): `void`
 
-Defined in: src/feed.ts:41
+Defined in: [src/feed.ts:41](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L41)
 
 A run started, ended or was asked to stop.
 
