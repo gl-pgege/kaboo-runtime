@@ -386,9 +386,41 @@ describe("KabooAgentRunner", () => {
     ];
 
     await collect(runner.run(runReq("t1", new FakeAgent(events), input())));
-    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(ends).toEqual([{ threadId: "t1", runId: input().runId, outcome: "failed" }]);
+  });
+
+  it("closes the client's stream only once the run-end hook is done", async () => {
+    let recorded = false;
+    const runner = new KabooAgentRunner(new InMemoryThreadStore(), {
+      onRunEnd: async () => {
+        await Promise.resolve();
+        recorded = true;
+      },
+    });
+    const events: BaseEvent[] = [
+      { type: EventType.RUN_STARTED, threadId: "t1", runId: "r1" } as BaseEvent,
+      { type: EventType.RUN_FINISHED, threadId: "t1", runId: "r1" } as BaseEvent,
+    ];
+
+    await collect(runner.run(runReq("t1", new FakeAgent(events), input())));
+
+    expect(recorded).toBe(true);
+  });
+
+  it("still closes the stream when the run-end hook fails", async () => {
+    const runner = new KabooAgentRunner(new InMemoryThreadStore(), {
+      onRunEnd: () => Promise.reject(new Error("db down")),
+      onStoreError: () => undefined,
+    });
+    const events: BaseEvent[] = [
+      { type: EventType.RUN_STARTED, threadId: "t1", runId: "r1" } as BaseEvent,
+      { type: EventType.RUN_FINISHED, threadId: "t1", runId: "r1" } as BaseEvent,
+    ];
+
+    const out = await collect(runner.run(runReq("t1", new FakeAgent(events), input())));
+
+    expect(out.some((event) => event.type === EventType.RUN_FINISHED)).toBe(true);
   });
 
   it("drains: waits for runs in flight before a host shuts down", async () => {

@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0]
+
+### Changed
+
+- **`onRunEnd` is awaited before the client's stream closes.** What the hook
+  records is in place by the time the client sees the run end, so a client
+  that looks again then finds it, with no wait or retry. A failing hook is
+  still reported to `onStoreError` and the stream still closes. Keep the hook
+  short: the client waits on it.
+
 ## [0.10.0]
 
 ### Added

@@ -34,7 +34,7 @@ Remembered tool approvals — see [KabooApprovalOptions](KabooApprovalOptions.md
 
 > `optional` **compactDelayMs?**: `number`
 
-Defined in: [src/runner.ts:362](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L362)
+Defined in: [src/runner.ts:363](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L363)
 
 How long after a run ends, in milliseconds, its events are compacted. With
 a [feed](#feed) this defaults to 15 seconds, so
@@ -69,7 +69,7 @@ the run starts; if it throws, the run ends with an error.
 
 > `optional` **feed?**: [`ThreadFeed`](ThreadFeed.md)
 
-Defined in: [src/runner.ts:348](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L348)
+Defined in: [src/runner.ts:349](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L349)
 
 Share runs with other instances of the runner that use the same store, so
 the host can run several of them behind a load balancer: any instance can
@@ -83,7 +83,7 @@ instance running it. See [ThreadFeed](ThreadFeed.md).
 
 > `optional` **heartbeatMs?**: `number`
 
-Defined in: [src/runner.ts:355](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L355)
+Defined in: [src/runner.ts:356](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L356)
 
 How often, in milliseconds, this instance renews its claims on the threads
 it is running. Defaults to 5 seconds. Only used with a [feed](#feed).
@@ -94,7 +94,7 @@ it is running. Defaults to 5 seconds. Only used with a [feed](#feed).
 
 > `optional` **instanceId?**: `string`
 
-Defined in: [src/runner.ts:350](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L350)
+Defined in: [src/runner.ts:351](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L351)
 
 This instance's id in the feed. Defaults to a random id per runner.
 
@@ -104,7 +104,7 @@ This instance's id in the feed. Defaults to a random id per runner.
 
 > `optional` **maxCachedThreads?**: `number`
 
-Defined in: [src/runner.ts:340](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L340)
+Defined in: [src/runner.ts:341](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L341)
 
 How many idle threads keep their messages and state in memory; the least
 recently used beyond it are dropped and read from the store again when a
@@ -116,11 +116,12 @@ run or connect needs them. Unlimited by default.
 
 > `optional` **onRunEnd?**: (`end`) => `void` \| `Promise`\<`void`\>
 
-Defined in: [src/runner.ts:334](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L334)
+Defined in: [src/runner.ts:335](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L335)
 
-Called once a run has ended, however it ended, when the agent is done
-rather than when the client's stream closes. Errors are reported to
-[KabooRunnerOptions.onStoreError](#onstoreerror) and never reach the run.
+Called once a run has ended, however it ended, and awaited before the
+client's stream closes: what it records is in place by the time the client
+sees the run end. Keep it short, since the client waits on it. Errors are
+reported to [KabooRunnerOptions.onStoreError](#onstoreerror) and never reach the run.
 
 #### Parameters
 

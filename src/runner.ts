@@ -327,9 +327,10 @@ export interface KabooRunnerOptions {
    */
   stateKeys?: KabooStateKeys;
   /**
-   * Called once a run has ended, however it ended, when the agent is done
-   * rather than when the client's stream closes. Errors are reported to
-   * {@link KabooRunnerOptions.onStoreError} and never reach the run.
+   * Called once a run has ended, however it ended, and awaited before the
+   * client's stream closes: what it records is in place by the time the client
+   * sees the run end. Keep it short, since the client waits on it. Errors are
+   * reported to {@link KabooRunnerOptions.onStoreError} and never reach the run.
    */
   onRunEnd?: (end: KabooRunEnd) => void | Promise<void>;
   /**
@@ -934,6 +935,16 @@ export class KabooAgentRunner extends AgentRunner {
         record.stopRequested = false;
         record.agent = null;
         record.run = null;
+        // Awaited before the stream closes, so what the hook records (say, a
+        // review done) is there when the client sees the run end and looks.
+        const onRunEnd = this.options.onRunEnd;
+        if (onRunEnd) {
+          try {
+            await onRunEnd({ threadId, runId: input.runId, outcome });
+          } catch (error) {
+            this.reportStoreError(error, threadId, "run-end");
+          }
+        }
         completed = true;
         persistence.complete();
         out.complete();
@@ -945,12 +956,6 @@ export class KabooAgentRunner extends AgentRunner {
           const delay = this.options.compactDelayMs ?? (feed ? 15_000 : 0);
           if (delay > 0) setTimeout(compact, delay).unref?.();
           else compact();
-        }
-        const onRunEnd = this.options.onRunEnd;
-        if (onRunEnd) {
-          void Promise.resolve()
-            .then(() => onRunEnd({ threadId, runId: input.runId, outcome }))
-            .catch((error) => this.reportStoreError(error, threadId, "run-end"));
         }
         this.evictIdle();
       }

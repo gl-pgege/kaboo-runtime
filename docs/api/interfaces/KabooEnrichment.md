@@ -4,7 +4,7 @@
 
 # Interface: KabooEnrichment
 
-Defined in: [src/runner.ts:376](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L376)
+Defined in: [src/runner.ts:377](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L377)
 
 What [KabooRunnerOptions.enrich](KabooRunnerOptions.md#enrich) adds to a run.
 
@@ -14,7 +14,7 @@ What [KabooRunnerOptions.enrich](KabooRunnerOptions.md#enrich) adds to a run.
 
 > `optional` **forwardedProps?**: `Record`\<`string`, `unknown`\>
 
-Defined in: [src/runner.ts:383](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L383)
+Defined in: [src/runner.ts:384](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L384)
 
 Replaces the client's `forwardedProps`, so a client cannot smuggle in what
 only the host may set (start from `context.input.forwardedProps` to keep
@@ -27,7 +27,7 @@ the runner.
 
 > `optional` **state?**: `Record`\<`string`, `unknown`\>
 
-Defined in: [src/runner.ts:388](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L388)
+Defined in: [src/runner.ts:389](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L389)
 
 State values set for this run over the merged state, server-owned keys
 included. This is the only way a server key changes outside the agent.

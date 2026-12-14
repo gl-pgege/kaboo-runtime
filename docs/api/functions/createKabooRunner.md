@@ -6,7 +6,7 @@
 
 > **createKabooRunner**(`store`, `options?`): [`KabooAgentRunner`](../classes/KabooAgentRunner.md)
 
-Defined in: [src/runner.ts:1342](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1342)
+Defined in: [src/runner.ts:1347](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1347)
 
 Create a [KabooAgentRunner](../classes/KabooAgentRunner.md) bound to a [ThreadStore](../interfaces/ThreadStore.md). Pass the
 result to `new CopilotRuntime({ agents, runner })`.
