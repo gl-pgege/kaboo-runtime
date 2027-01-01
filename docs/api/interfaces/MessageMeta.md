@@ -4,7 +4,7 @@
 
 # Interface: MessageMeta
 
-Defined in: [src/runner.ts:43](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L43)
+Defined in: [src/runner.ts:50](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L50)
 
 Payload of a [MESSAGE\_META\_EVENT](../variables/MESSAGE_META_EVENT.md) `CUSTOM` event.
 
@@ -14,9 +14,19 @@ Payload of a [MESSAGE\_META\_EVENT](../variables/MESSAGE_META_EVENT.md) `CUSTOM`
 
 > **createdAt**: `number`
 
-Defined in: [src/runner.ts:49](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L49)
+Defined in: [src/runner.ts:61](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L61)
 
 Wall-clock time the run accepted the message, epoch milliseconds.
+
+***
+
+### events?
+
+> `optional` **events?**: [`KabooEvent`](KabooEvent.md)[]
+
+Defined in: [src/runner.ts:59](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L59)
+
+The events an `"event"` message delivers.
 
 ***
 
@@ -24,7 +34,7 @@ Wall-clock time the run accepted the message, epoch milliseconds.
 
 > **messageId**: `string`
 
-Defined in: [src/runner.ts:45](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L45)
+Defined in: [src/runner.ts:52](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L52)
 
 Id of the input message this metadata describes.
 
@@ -34,7 +44,7 @@ Id of the input message this metadata describes.
 
 > `optional` **references?**: `unknown`[]
 
-Defined in: [src/runner.ts:54](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L54)
+Defined in: [src/runner.ts:66](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L66)
 
 The `state.kaboo_references` the message was sent with, attached to the
 newest user message of the run. Absent when none were staged.
@@ -45,6 +55,7 @@ newest user message of the run. Absent when none were staged.
 
 > **role**: `string`
 
-Defined in: [src/runner.ts:47](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L47)
+Defined in: [src/runner.ts:57](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L57)
 
-Role of that message (currently always `"user"`).
+Role of that message: `"user"` for the person's, `"event"` for the message a run started by events opens with
+(a user-role message to the agent, but not from the person).

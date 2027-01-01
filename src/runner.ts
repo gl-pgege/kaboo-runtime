@@ -470,7 +470,15 @@ export interface KabooEnrichment {
    */
   state?: Record<string, unknown>;
   /** Context the host adds for the agent this run (what's running in the background, say), after the client's. */
-  context?: Array<{ description: string; value: string }>;
+  context?: KabooContextEntry[];
+}
+
+/** One entry of a run's AG-UI context, as the agent reads it. */
+export interface KabooContextEntry {
+  /** What the entry is, for the agent. */
+  description: string;
+  /** Its content, as text (JSON is fine). */
+  value: string;
 }
 
 /** A connect stream following a run another instance holds. */

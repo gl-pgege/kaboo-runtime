@@ -4,7 +4,7 @@
 
 # Interface: KabooAccessPolicy
 
-Defined in: [src/runner.ts:296](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L296)
+Defined in: [src/runner.ts:354](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L354)
 
 Access-control hooks for [KabooAgentRunner](../classes/KabooAgentRunner.md).
 
@@ -22,7 +22,7 @@ re-deriving ownership.
 
 > `optional` **allowClearAll?**: `boolean`
 
-Defined in: [src/runner.ts:307](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L307)
+Defined in: [src/runner.ts:365](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L365)
 
 Whether [KabooAgentRunner.clearThreads](../classes/KabooAgentRunner.md#clearthreads) (which wipes the whole
 store) is allowed. Defaults to `true` for compatibility; multi-tenant
@@ -34,7 +34,7 @@ hosts should set `false`.
 
 > `optional` **ownerOf?**: (`threadId`) => `string` \| `null`
 
-Defined in: [src/runner.ts:301](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L301)
+Defined in: [src/runner.ts:359](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L359)
 
 Resolve the owning subject for a thread (or `null` when unknown). Called
 when a run persists and when listing threads that have no recorded owner.

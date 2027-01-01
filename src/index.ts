@@ -17,7 +17,7 @@ export type { InboxStatus, InboxThreadState, KabooEvent, ThreadInbox } from "./i
 export { InMemoryThreadInbox } from "./stores/memory-inbox";
 export { PostgresThreadInbox } from "./stores/postgres-inbox";
 export type { PostgresThreadInboxOptions } from "./stores/postgres-inbox";
-export type { KabooEnrichment, KabooRunEnd, KabooRunnerOptions, KabooAccessPolicy, MessageMeta } from "./runner";
+export type { KabooContextEntry, KabooEnrichment, KabooRunEnd, KabooRunnerOptions, KabooAccessPolicy, MessageMeta } from "./runner";
 export { KABOO_GRANTS_PROP, resolveApprovalDecisions } from "./approvals";
 export type {
   ApprovalDecision,

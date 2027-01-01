@@ -1,8 +1,11 @@
 import type { Pool } from "pg";
 import type { InboxThreadState, KabooEvent, ThreadInbox } from "../inbox";
 
+/** Options for {@link PostgresThreadInbox}: a connection string, or a pool to share. */
 export interface PostgresThreadInboxOptions {
+  /** A Postgres connection string; the inbox makes its own pool. */
   dsn?: string;
+  /** A pool to share (the thread store's, say). */
   pool?: Pool;
 }
 

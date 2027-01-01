@@ -44,6 +44,7 @@ export interface ThreadInbox {
   settle(runId: string, to: "delivered" | "pending" | "held"): Promise<void>;
   /** Threads with pending events (after a restart, or a lost notification). */
   pendingThreads(): Promise<string[]>;
+  /** Where the thread stands: waiting on the person, and runs started by events since they last wrote. */
   state(threadId: string): Promise<InboxThreadState>;
   /** Record how a run ended: whether it waits on the person. */
   runEnded(threadId: string, end: { waiting: boolean }): Promise<void>;

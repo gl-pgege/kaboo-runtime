@@ -30,11 +30,31 @@ New events were stored for a thread.
 
 ***
 
+### onInbox()?
+
+> `optional` **onInbox**(`threadId`): `void`
+
+Defined in: [src/feed.ts:43](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L43)
+
+Events were delivered to a thread's inbox: an instance that finds the thread free starts its next run.
+
+#### Parameters
+
+##### threadId
+
+`string`
+
+#### Returns
+
+`void`
+
+***
+
 ### onResync()
 
 > **onResync**(): `void`
 
-Defined in: [src/feed.ts:43](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L43)
+Defined in: [src/feed.ts:45](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/feed.ts#L45)
 
 The feed reconnected and may have missed signals: re-read what matters.
 
