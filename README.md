@@ -44,7 +44,8 @@ already mount CopilotKit with.
   waiting, marked as not from the person. Events during a run batch into the
   next; a person's message takes waiting events with it; at most `maxInARow`
   such runs per message from the person. Each event is delivered once, across
-  instances, with no polling.
+  instances, with no polling. A service that only delivers events imports
+  `@pgege/kaboo-runtime/inbox` (no runner, CopilotKit or AG-UI needed).
 - **Pluggable store** — implement the `ThreadStore` interface for any database;
   `InMemoryThreadStore` and `PostgresThreadStore` ship out of the box.
 - **Framework-agnostic** — no Express/Nest coupling; drop it into
