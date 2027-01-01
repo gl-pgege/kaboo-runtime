@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.12.2]
+
+### Fixed
+
+- `runAllWaiting()` starts listening to the feed. Listening started lazily, on an instance's first run, connect or
+  delivery, so a freshly started instance didn't hear deliveries made by other services (a worker writing the inbox)
+  until a person used a chat on it; those events waited in the inbox. Call `runAllWaiting()` once the runner is up.
+
 ## [0.12.1]
 
 ### Added
