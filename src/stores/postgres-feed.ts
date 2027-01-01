@@ -170,6 +170,8 @@ export class PostgresThreadFeed implements ThreadFeed {
     if (typeof t !== "string") return;
     if (k === "append") {
       this.handlers.onAppend(t);
+    } else if (k === "inbox") {
+      this.handlers.onInbox?.(t);
     } else if ((k === "start" || k === "end" || k === "stop") && typeof r === "string" && typeof i === "string") {
       this.handlers.onRun({ kind: k, threadId: t, runId: r, instanceId: i, ...(a ? { agentId: a } : {}) });
     }
@@ -182,6 +184,10 @@ export class PostgresThreadFeed implements ThreadFeed {
 
   async publishAppend(threadId: string, instanceId: string): Promise<void> {
     await this.notify({ k: "append", t: threadId, i: instanceId });
+  }
+
+  async publishInbox(threadId: string, instanceId: string): Promise<void> {
+    await this.notify({ k: "inbox", t: threadId, i: instanceId });
   }
 
   async publishRun(signal: RunSignal): Promise<void> {

@@ -12,7 +12,11 @@ export type { PostgresThreadFeedOptions } from "./stores/postgres-feed";
 export type { LiveRun, RunSignal, StoredEvent, ThreadFeed, ThreadFeedHandlers } from "./feed";
 export type { PostgresThreadStoreOptions } from "./stores/postgres";
 export { KabooHttpAgent } from "./agent";
-export { KabooAgentRunner, createKabooRunner, MESSAGE_META_EVENT } from "./runner";
+export { KabooAgentRunner, createKabooRunner, EVENTS_DELIVERED_EVENT, MESSAGE_META_EVENT, eventsMessage } from "./runner";
+export type { InboxStatus, InboxThreadState, KabooEvent, ThreadInbox } from "./inbox";
+export { InMemoryThreadInbox } from "./stores/memory-inbox";
+export { PostgresThreadInbox } from "./stores/postgres-inbox";
+export type { PostgresThreadInboxOptions } from "./stores/postgres-inbox";
 export type { KabooEnrichment, KabooRunEnd, KabooRunnerOptions, KabooAccessPolicy, MessageMeta } from "./runner";
 export { KABOO_GRANTS_PROP, resolveApprovalDecisions } from "./approvals";
 export type {

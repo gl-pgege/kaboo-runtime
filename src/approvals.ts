@@ -1,4 +1,5 @@
 import type { RunAgentInput } from "@ag-ui/client";
+import type { KabooEvent } from "./inbox";
 
 /**
  * `forwardedProps` key carrying the decisions the host remembers, read by
@@ -114,8 +115,12 @@ export interface KabooRunContext {
   agentId: string;
   /** The thread's owner (from `accessPolicy.ownerOf`), or `null` when unknown. */
   ownerId: string | null;
-  /** The run's input as the client sent it. */
+  /** The run's input as the client sent it (for a run started by events, as the runner built it). */
   input: RunAgentInput;
+  /** The run was started by events, not by a client: there is no browser request behind it. */
+  automatic?: boolean;
+  /** Events this run delivers: the ones that started it, or those a person's message takes with it. */
+  events?: KabooEvent[];
 }
 
 /** Options for remembered approvals — see {@link KabooRunnerOptions.approvals}. */

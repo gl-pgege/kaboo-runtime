@@ -37,6 +37,14 @@ already mount CopilotKit with.
   tool was answered in-run goes on with the agent.
 - **Remembered approvals** — with a `GrantStore`, "Allow for this chat" and
   "Always allow" decisions are saved and handed to every run.
+- **Runs started by events** — with an `inbox` (`PostgresThreadInbox`),
+  `deliver(threadId, event)` hands the agent something that happened while no
+  one was talking to it (a background task finishing): once the thread is free
+  and not waiting on the person, a run starts that opens with every event
+  waiting, marked as not from the person. Events during a run batch into the
+  next; a person's message takes waiting events with it; at most `maxInARow`
+  such runs per message from the person. Each event is delivered once, across
+  instances, with no polling.
 - **Pluggable store** — implement the `ThreadStore` interface for any database;
   `InMemoryThreadStore` and `PostgresThreadStore` ship out of the box.
 - **Framework-agnostic** — no Express/Nest coupling; drop it into

@@ -39,6 +39,8 @@ export interface ThreadFeedHandlers {
   onAppend(threadId: string): void;
   /** A run started, ended or was asked to stop. */
   onRun(signal: RunSignal): void;
+  /** Events were delivered to a thread's inbox: an instance that finds the thread free starts its next run. */
+  onInbox?(threadId: string): void;
   /** The feed reconnected and may have missed signals: re-read what matters. */
   onResync(): void;
 }
@@ -63,6 +65,8 @@ export interface ThreadFeed {
   publishAppend(threadId: string, instanceId: string): Promise<void>;
   /** Announce a run starting, ending or being asked to stop. */
   publishRun(signal: RunSignal): Promise<void>;
+  /** Announce that events were delivered to a thread's inbox. */
+  publishInbox?(threadId: string, instanceId: string): Promise<void>;
   /**
    * Claim a thread for a run. Resolves `false` when another live claim holds
    * it; a lapsed claim is taken over.

@@ -22,6 +22,7 @@ import { replayableLog } from "./replay";
 import { applyStateDelta } from "./state";
 import { compactForReplay, mergeDeltas, type ThreadStore } from "./store";
 import type { RunSignal, ThreadFeed } from "./feed";
+import type { KabooEvent, ThreadInbox } from "./inbox";
 
 /**
  * The agent as CopilotKit hands it over. CopilotKit pins its own
@@ -39,12 +40,23 @@ type RunnerAgent = AgentRunnerRunRequest["agent"];
  */
 export const MESSAGE_META_EVENT = "kaboo.message_meta";
 
+/**
+ * Name of the `CUSTOM` event a person's run stores when it takes events waiting in the inbox with it, carrying
+ * `{ messageId, events }`: the chat shows them with the person's message, and the agent got them as context.
+ */
+export const EVENTS_DELIVERED_EVENT = "kaboo.events_delivered";
+
 /** Payload of a {@link MESSAGE_META_EVENT} `CUSTOM` event. */
 export interface MessageMeta {
   /** Id of the input message this metadata describes. */
   messageId: string;
-  /** Role of that message (currently always `"user"`). */
+  /**
+   * Role of that message: `"user"` for the person's, `"event"` for the message a run started by events opens with
+   * (a user-role message to the agent, but not from the person).
+   */
   role: string;
+  /** The events an `"event"` message delivers. */
+  events?: KabooEvent[];
   /** Wall-clock time the run accepted the message, epoch milliseconds. */
   createdAt: number;
   /**
@@ -60,11 +72,8 @@ export interface MessageMeta {
  * References ride only the newest user message — that is the message the
  * composer staged them for.
  */
-function buildMessageMetaEvents(input: RunAgentInput, known: Message[]): BaseEvent[] {
-  const knownIds = new Set(known.map((m) => m.id));
-  const fresh = (input.messages ?? []).filter(
-    (m) => m.role === "user" && typeof m.id === "string" && m.id.length > 0 && !knownIds.has(m.id),
-  );
+function buildMessageMetaEvents(input: RunAgentInput, known: Message[], delivered: Delivered | null): BaseEvent[] {
+  const fresh = freshUserMessages(input, known);
   if (fresh.length === 0) return [];
   const state = input.state as Record<string, unknown> | null | undefined;
   const references =
@@ -72,14 +81,61 @@ function buildMessageMetaEvents(input: RunAgentInput, known: Message[]): BaseEve
       ? state.kaboo_references
       : undefined;
   const now = Date.now();
-  return fresh.map((m, i) => {
-    const value: MessageMeta = { messageId: m.id, role: m.role, createdAt: now };
-    if (references && i === fresh.length - 1) value.references = references;
+  const metas = fresh.map((m, i) => {
+    const isEvent = delivered?.automatic === true && m.id === delivered.messageId;
+    const value: MessageMeta = { messageId: m.id, role: isEvent ? "event" : m.role, createdAt: now };
+    if (isEvent) value.events = delivered.events;
+    if (references && !isEvent && i === fresh.length - 1) value.references = references;
     return { type: EventType.CUSTOM, name: MESSAGE_META_EVENT, value, timestamp: now } as BaseEvent;
   });
+  // A person's message that took waiting events with it: stored beside it, for the chat to show.
+  if (delivered && !delivered.automatic && delivered.events.length > 0) {
+    metas.push({
+      type: EventType.CUSTOM,
+      name: EVENTS_DELIVERED_EVENT,
+      value: { messageId: fresh[fresh.length - 1].id, events: delivered.events },
+      timestamp: now,
+    } as BaseEvent);
+  }
+  return metas;
+}
+
+/** The user-role messages a run adds (not seen in an earlier run). */
+function freshUserMessages(input: RunAgentInput, known: Message[]): Message[] {
+  const knownIds = new Set(known.map((m) => m.id));
+  return (input.messages ?? []).filter(
+    (m) => m.role === "user" && typeof m.id === "string" && m.id.length > 0 && !knownIds.has(m.id),
+  );
+}
+
+/** Events a run delivers: the ones that started it (`automatic`, opening with `messageId`), or a person's message's. */
+interface Delivered {
+  automatic: boolean;
+  messageId: string;
+  events: KabooEvent[];
+}
+
+/** The message a run started by events opens with, unless the host words it: plain, and clearly not the person. */
+export function eventsMessage(events: KabooEvent[]): string {
+  const lines = events.map((event) => `- ${event.title}${event.body ? `\n  ${event.body.replace(/\n/g, "\n  ")}` : ""}`);
+  return `Background results (from the system, not from the person):\n${lines.join("\n")}`;
+}
+
+/** The context entry a person's run carries for events that waited for them. */
+function eventsContext(events: KabooEvent[]): { description: string; value: string } {
+  return {
+    description: "Background results that arrived since the last turn (from the system, not from the person)",
+    value: JSON.stringify(events.map((event) => ({ title: event.title, ...(event.body ? { body: event.body } : {}), ...(event.status ? { status: event.status } : {}) }))),
+  };
 }
 
 const MAX_CONTINUATIONS = 10;
+
+/** A run that ended waiting on the person: an interrupt (an approval), or browser tool calls (a question) unanswered. */
+function waitsOnPerson(finished: BaseEvent | null): boolean {
+  const outcome = (finished as { outcome?: { type?: string; pendingToolCallIds?: string[] } } | null)?.outcome;
+  return outcome?.type === "interrupt" || (outcome?.pendingToolCallIds?.length ?? 0) > 0;
+}
 
 function waitsOnlyOn(finished: BaseEvent, answered: Set<string>): boolean {
   const outcome = (finished as { outcome?: { type?: string; pendingToolCallIds?: string[] } }).outcome;
@@ -107,8 +163,9 @@ function passThrough(agent: AgentRunnerRunRequest["agent"], input: RunAgentInput
  * The input a run's `RUN_STARTED` is stamped with: the messages the run adds
  * and any resume answers. A replay restores those messages from it, so a run
  * that failed before the agent said anything still shows what was asked.
- * Tools, state and `forwardedProps` stay out: they are large, already logged
- * elsewhere, or carry credentials.
+ * The browser's tools and context stay too, for a run started by events
+ * (which has no browser behind it). State and `forwardedProps` stay out: they
+ * are large, already logged elsewhere, or carry credentials.
  */
 const UNFINISHED = "The run ended before this call finished.";
 
@@ -134,7 +191,8 @@ function stampedInput(input: RunAgentInput, known: Message[]): RunAgentInput {
     ...(input.parentRunId ? { parentRunId: input.parentRunId } : {}),
     state: {},
     messages: (input.messages ?? []).filter((m) => !knownIds.has(m.id)),
-    tools: [],
+    // The browser's tools, kept so a run started by events offers the agent the same ones (a question tool, say).
+    tools: input.tools ?? [],
     context: input.context ?? [],
     forwardedProps: {},
     ...(input.resume ? { resume: input.resume } : {}),
@@ -355,6 +413,30 @@ export interface KabooRunnerOptions {
    */
   heartbeatMs?: number;
   /**
+   * Events for threads (a background task finishing, say) that start the agent's next run by themselves. With it,
+   * {@link KabooAgentRunner.deliver} adds an event and, once the thread is free, a run starts that opens with a
+   * message listing the events waiting (see {@link KabooRunnerOptions.automatic}). Pair it with a
+   * {@link KabooRunnerOptions.feed | feed} so any instance can start it.
+   */
+  inbox?: ThreadInbox;
+  /** How runs started by events are made. Needed with {@link KabooRunnerOptions.inbox}. */
+  automatic?: {
+    /** A fresh agent for the thread, as CopilotKit would hand one to `run` (clone the registered one). */
+    agent(threadId: string, agentId: string): RunnerAgent;
+    /**
+     * Runs started by events in a row, since the person last wrote or answered, before events wait for the person
+     * instead (they're delivered with the person's next message). Defaults to 3.
+     */
+    maxInARow?: number;
+    /** The message the run opens with; by default {@link eventsMessage}. */
+    message?(events: KabooEvent[]): string;
+  };
+  /**
+   * A run began (after the thread was claimed), told so the host can bring an open chat along: a browser sitting
+   * on an idle thread isn't streaming, and reconnecting shows the new run live.
+   */
+  onRunStarted?: (start: { threadId: string; runId: string; automatic: boolean }) => void;
+  /**
    * How long after a run ends, in milliseconds, its events are compacted. With
    * a {@link KabooRunnerOptions.feed | feed} this defaults to 15 seconds, so
    * an instance following the run reads its last events before compaction
@@ -387,6 +469,8 @@ export interface KabooEnrichment {
    * included. This is the only way a server key changes outside the agent.
    */
   state?: Record<string, unknown>;
+  /** Context the host adds for the agent this run (what's running in the background, say), after the client's. */
+  context?: Array<{ description: string; value: string }>;
 }
 
 /** A connect stream following a run another instance holds. */
@@ -419,6 +503,8 @@ interface ThreadRuntime {
   createdAt: number;
   updatedAt: number;
   hydrated: boolean;
+  /** The browser's tools and context from the last run a client started, for runs started by events. */
+  lastClient: { tools: RunAgentInput["tools"]; context: RunAgentInput["context"] } | null;
 }
 
 /**
@@ -494,8 +580,11 @@ export class KabooAgentRunner extends AgentRunner {
             for (const follower of this.followers.get(threadId) ?? []) follower.pull();
           },
           onRun: (signal) => this.onRemoteRun(signal),
+          onInbox: (threadId) => void this.runWaiting(threadId),
           onResync: () => {
             for (const set of this.followers.values()) for (const follower of set) follower.check();
+            // Inbox notices may have been missed while disconnected.
+            void this.runAllWaiting();
           },
         })
         .catch((error) => {
@@ -629,6 +718,7 @@ export class KabooAgentRunner extends AgentRunner {
         createdAt: now,
         updatedAt: now,
         hydrated: false,
+        lastClient: null,
       };
       this.cache.set(threadId, record);
     }
@@ -679,12 +769,14 @@ export class KabooAgentRunner extends AgentRunner {
     record: ThreadRuntime,
     input: RunAgentInput,
     persisted: Record<string, unknown> | null,
+    delivered: Delivered | null,
   ): Promise<{ input: RunAgentInput; hostState?: Record<string, unknown> }> {
     const context: KabooRunContext = {
       threadId,
       agentId: record.agentId,
       ownerId: record.ownerId,
       input,
+      ...(delivered ? { automatic: delivered.automatic, events: delivered.events } : {}),
     };
     const clientProps =
       input.forwardedProps && typeof input.forwardedProps === "object"
@@ -723,7 +815,10 @@ export class KabooAgentRunner extends AgentRunner {
         }));
       }
     }
-    return { input: { ...input, forwardedProps }, hostState: enrichment.state };
+    // Events a person's message took with it reach the agent as context; the host's context follows the client's.
+    const waited = delivered && !delivered.automatic && delivered.events.length > 0 ? [eventsContext(delivered.events)] : [];
+    const contextEntries = [...(input.context ?? []), ...waited, ...(enrichment.context ?? [])];
+    return { input: { ...input, forwardedProps, context: contextEntries }, hostState: enrichment.state };
   }
 
   private reportStoreError(error: unknown, threadId: string, op: string): void {
@@ -752,6 +847,11 @@ export class KabooAgentRunner extends AgentRunner {
    * @returns An observable of the run's events (also mirrored to `connect`).
    */
   run(request: AgentRunnerRunRequest): Observable<BaseEvent> {
+    return this.start(request, null);
+  }
+
+  /** {@link KabooAgentRunner.run}, for a client's run (`automatic` null) or a run started by events. */
+  private start(request: AgentRunnerRunRequest, automatic: Delivered | null): Observable<BaseEvent> {
     const { threadId, agent, input } = request;
     if (isProxiedMcpRequest(input)) return passThrough(agent, input);
     const record = this.getOrCreate(threadId, agent.agentId ?? "default");
@@ -810,6 +910,11 @@ export class KabooAgentRunner extends AgentRunner {
     let started = false;
     let unrecorded = false;
     let conflict = false;
+    /** The agent answered at all (a run that fails before it does delivers no events). */
+    let reached = false;
+    let lastFinished: BaseEvent | null = null;
+    let delivered: Delivered | null = automatic;
+    const inbox = this.options.inbox;
     const opened = (event: BaseEvent) => {
       if (event.timestamp == null) event.timestamp = Date.now();
       if (event.type === EventType.RUN_STARTED) {
@@ -823,6 +928,7 @@ export class KabooAgentRunner extends AgentRunner {
     const accept = (event: BaseEvent) => {
       opened(event);
       if (event.type === EventType.RUN_ERROR) outcome = "failed";
+      if (event.type === EventType.RUN_FINISHED) lastFinished = event;
       if (event.type === EventType.STATE_SNAPSHOT) {
         const snapshot = (event as { snapshot?: unknown }).snapshot;
         if (snapshot && typeof snapshot === "object") record.state = snapshot as Record<string, unknown>;
@@ -853,19 +959,38 @@ export class KabooAgentRunner extends AgentRunner {
             .publishRun({ kind: "start", threadId, runId: input.runId, instanceId: this.instanceId, agentId: record.agentId })
             .catch(this.feedError(threadId, "start"));
         }
+        try {
+          this.options.onRunStarted?.({ threadId, runId: input.runId, automatic: automatic !== null });
+        } catch (error) {
+          this.reportStoreError(error, threadId, "run-start");
+        }
         await this.hydrateThread(threadId);
+        if (!automatic) {
+          record.lastClient = { tools: input.tools ?? [], context: input.context ?? [] };
+          if (inbox) {
+            // The person wrote or answered: runs started by events count from zero, and events waiting for them
+            // go with their message.
+            const fresh = freshUserMessages(input, record.messages);
+            if (fresh.length > 0 || (input.resume?.length ?? 0) > 0) await inbox.personSpoke(threadId);
+            if (fresh.length > 0) {
+              const events = await inbox.take(threadId, input.runId, ["pending", "held"]);
+              if (events.length > 0) delivered = { automatic: false, messageId: fresh[fresh.length - 1].id, events };
+            }
+          }
+        }
         const persisted = record.state ?? (await this.store.readState(threadId));
-        const prepared = await this.prepareInput(threadId, record, input, persisted);
+        const prepared = await this.prepareInput(threadId, record, input, persisted, delivered);
         const mergedInput = this.injectState(agent, prepared.input, persisted, prepared.hostState);
         // Message-meta events trail the agent's first event (RUN_STARTED)
         // rather than leading it: AG-UI clients validate that a run's stream
         // opens with RUN_STARTED, so leading CUSTOM events would be rejected.
-        const metaEvents = buildMessageMetaEvents(mergedInput, record.messages);
+        const metaEvents = buildMessageMetaEvents(mergedInput, record.messages, delivered);
         let metaPending = metaEvents.length > 0;
         let rounds = 0;
         let goOn = false;
         const answered = new Set<string>();
         const onEvent = ({ event }: { event: BaseEvent }) => {
+          reached = true;
           // An aborted client reports its own RUN_ERROR; a stop ends as cancelled instead.
           if (record.stopRequested && event.type === EventType.RUN_ERROR) return;
           if (event.type === EventType.TOOL_CALL_RESULT) answered.add((event as unknown as { toolCallId: string }).toolCallId);
@@ -923,6 +1048,19 @@ export class KabooAgentRunner extends AgentRunner {
           }
         }
         if (record.stopRequested) outcome = "stopped";
+        // Before the thread is free: what became of the run's events, and whether it now waits on the person, so a
+        // drain that finds the thread free also finds this. A run refused for another instance's claim changes
+        // neither (that instance's run ends and drains).
+        if (inbox && !conflict) {
+          try {
+            if (delivered) await inbox.settle(input.runId, reached ? "delivered" : automatic ? "held" : "pending");
+            await inbox.runEnded(threadId, { waiting: reached && outcome === "finished" && waitsOnPerson(lastFinished) });
+          } catch (error) {
+            this.reportStoreError(error, threadId, "inbox");
+          }
+        } else if (inbox && delivered) {
+          await inbox.settle(input.runId, "pending").catch((error) => this.reportStoreError(error, threadId, "inbox"));
+        }
         if (feed && claimed) {
           // Released before the end is announced, so an instance that hears it
           // and checks finds the thread free.
@@ -948,6 +1086,8 @@ export class KabooAgentRunner extends AgentRunner {
         completed = true;
         persistence.complete();
         out.complete();
+        // The thread is free: events that arrived meanwhile start the next run.
+        if (inbox && !conflict) void this.runWaiting(threadId);
         if (!unrecorded) {
           const compact = () =>
             void this.store
@@ -963,6 +1103,95 @@ export class KabooAgentRunner extends AgentRunner {
 
     void runAgent();
     return output;
+  }
+
+  /**
+   * Deliver an event to a thread (a background task finished, say). It waits in the inbox; once the thread is free
+   * (no run anywhere, not waiting on the person, under the limit of runs started by events in a row), a run starts
+   * that opens with a message listing every event waiting. If the person writes first, their run takes the events
+   * with it instead. Each event is delivered once; delivering the same id again adds nothing.
+   *
+   * @returns Whether the event was new.
+   */
+  async deliver(threadId: string, event: KabooEvent): Promise<boolean> {
+    const inbox = this.options.inbox;
+    if (!inbox) throw new Error("deliver needs the runner's `inbox` option");
+    const added = await inbox.add(threadId, event);
+    const feed = this.options.feed;
+    if (feed?.publishInbox) {
+      await this.listenToFeed();
+      await feed.publishInbox(threadId, this.instanceId).catch(this.feedError(threadId, "inbox"));
+    }
+    void this.runWaiting(threadId);
+    return added;
+  }
+
+  /**
+   * Start runs for every thread with events waiting and free to take them. Call it once the runner is up (after
+   * {@link KabooAgentRunner.hydrate}); the feed calls it again after a lost connection.
+   */
+  async runAllWaiting(): Promise<void> {
+    if (!this.options.inbox || !this.options.automatic) return;
+    try {
+      for (const threadId of await this.options.inbox.pendingThreads()) void this.runWaiting(threadId);
+    } catch (error) {
+      this.reportStoreError(error, "*", "inbox");
+    }
+  }
+
+  private readonly draining = new Set<string>();
+
+  /**
+   * If the thread is free, start a run with the events waiting for it. Safe to call any number of times, on any
+   * instance: the thread's claim and the inbox's atomic take let exactly one run start.
+   */
+  private async runWaiting(threadId: string): Promise<void> {
+    const { inbox, automatic, feed } = this.options;
+    if (!inbox || !automatic || this.draining.has(threadId)) return;
+    this.draining.add(threadId);
+    let runId: string | null = null;
+    try {
+      const record = this.getOrCreate(threadId);
+      if (record.running) return;
+      if (feed) {
+        await this.listenToFeed();
+        if (await feed.liveRun(threadId)) return;
+      }
+      const state = await inbox.state(threadId);
+      if (state.waiting || state.automaticInARow >= (automatic.maxInARow ?? 3)) return;
+      await this.hydrateThread(threadId);
+      runId = randomUUID();
+      const events = await inbox.take(threadId, runId, ["pending"]);
+      if (events.length === 0 || record.running) {
+        if (events.length > 0) await inbox.settle(runId, "pending");
+        return;
+      }
+      const client = record.lastClient ?? (await this.lastClientInput(threadId));
+      const message = { id: `event:${randomUUID()}`, role: "user", content: (automatic.message ?? eventsMessage)(events) } as Message;
+      const messages = [...record.messages, message];
+      const agent = automatic.agent(threadId, record.agentId);
+      agent.threadId = threadId;
+      if (typeof agent.setMessages === "function") agent.setMessages(messages);
+      const input = { threadId, runId, state: {}, messages, tools: client.tools, context: client.context, forwardedProps: {} } as RunAgentInput;
+      await inbox.automaticStarted(threadId);
+      // Nobody is subscribed to a run started here; reading its stream lets it flow (clients follow it by connecting).
+      this.start({ threadId, agent, input } as AgentRunnerRunRequest, { automatic: true, messageId: message.id, events }).subscribe({ error: () => undefined });
+    } catch (error) {
+      if (runId) await inbox.settle(runId, "pending").catch(() => undefined);
+      this.reportStoreError(error, threadId, "inbox");
+    } finally {
+      this.draining.delete(threadId);
+    }
+  }
+
+  /** The browser's tools and context from the thread's last stored run, for a cold thread. */
+  private async lastClientInput(threadId: string): Promise<{ tools: RunAgentInput["tools"]; context: RunAgentInput["context"] }> {
+    const events = await this.store.readEvents(threadId);
+    for (let i = events.length - 1; i >= 0; i--) {
+      const event = events[i] as BaseEvent & { input?: RunAgentInput };
+      if (event.type === EventType.RUN_STARTED && event.input) return { tools: event.input.tools ?? [], context: event.input.context ?? [] };
+    }
+    return { tools: [], context: [] };
   }
 
   /**
