@@ -101,7 +101,9 @@ describe.skipIf(!dsn)("PostgresThreadInbox (DATABASE_URL)", () => {
           }),
         );
       }
-      // Both listen before anything is delivered.
+      // The threads are conversations already (events never start one), and both instances listen before anything is
+      // delivered.
+      for (const thread of [tid, `${tid}-elsewhere`]) await store.saveMessages(thread, [{ id: `u-${thread}`, role: "user", content: "hello" } as Message]);
       for (const runner of runners) await runner.runAllWaiting();
       await wait(100);
     });

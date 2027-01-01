@@ -83,7 +83,7 @@ Optional hooks (e.g. [KabooRunnerOptions.onStoreError](../interfaces/KabooRunner
 
 > **clearThreads**(): `void`
 
-Defined in: [src/runner.ts:1567](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1567)
+Defined in: [src/runner.ts:1574](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1574)
 
 Clear the in-memory index and the backing store (all threads). Store errors
 are routed to [KabooRunnerOptions.onStoreError](../interfaces/KabooRunnerOptions.md#onstoreerror). Throws when the
@@ -114,7 +114,7 @@ after [KabooAgentRunner.drain](#drain). A no-op without a feed.
 
 > **connect**(`request`): `Observable`\<`BaseEvent`\>
 
-Defined in: [src/runner.ts:1222](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1222)
+Defined in: [src/runner.ts:1229](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1229)
 
 Replay a thread's stored event log, then tee any in-flight run so a
 reconnecting client sees prior turns followed by live events, without
@@ -204,7 +204,7 @@ Whether every run ended in time.
 
 > **getThreadEvents**(`threadId`): `BaseEvent`[]
 
-Defined in: [src/runner.ts:1522](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1522)
+Defined in: [src/runner.ts:1529](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1529)
 
 Get the not-yet-persisted tail of a thread's in-flight run.
 
@@ -233,7 +233,7 @@ A copy of the in-flight run's unpersisted events (empty when idle).
 
 > **getThreadMessages**(`threadId`): `Message`[]
 
-Defined in: [src/runner.ts:1507](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1507)
+Defined in: [src/runner.ts:1514](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1514)
 
 Get a thread's derived message snapshot from the in-memory index.
 
@@ -257,7 +257,7 @@ A copy of the thread's messages (empty when unknown).
 
 > **getThreadState**(`threadId`): `Record`\<`string`, `unknown`\> \| `null`
 
-Defined in: [src/runner.ts:1534](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1534)
+Defined in: [src/runner.ts:1541](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1541)
 
 Get a thread's latest state as the browser may see it, folded
 incrementally as runs stream and hydrated from the store on cold start.
@@ -299,7 +299,7 @@ event log. Optional: `run`/`connect` also hydrate their own thread lazily.
 
 > **isRunning**(`request`): `Promise`\<`boolean`\>
 
-Defined in: [src/runner.ts:1424](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1424)
+Defined in: [src/runner.ts:1431](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1431)
 
 Report whether a thread currently has a run in flight.
 
@@ -327,7 +327,7 @@ The is-running request (`threadId`).
 
 > **listGrants**(`ownerId`): `Promise`\<[`ToolGrant`](../interfaces/ToolGrant.md)[]\>
 
-Defined in: [src/runner.ts:1546](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1546)
+Defined in: [src/runner.ts:1553](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1553)
 
 List the approvals an owner has remembered, newest first, for a settings
 page. Empty when no [grant store](../interfaces/KabooApprovalOptions.md#grants) is
@@ -353,7 +353,7 @@ The owner's grants across agents and threads.
 
 > **listThreads**(): `LocalThreadEndpointRecord`[]
 
-Defined in: [src/runner.ts:1485](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1485)
+Defined in: [src/runner.ts:1492](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1492)
 
 List threads that have at least one event, most recently updated first, as
 CopilotKit `LocalThreadEndpointRecord`s. Served synchronously from the
@@ -378,7 +378,7 @@ The thread records for CopilotKit's thread-list endpoint.
 
 > **revokeGrant**(`ownerId`, `id`): `Promise`\<`void`\>
 
-Defined in: [src/runner.ts:1558](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1558)
+Defined in: [src/runner.ts:1565](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1565)
 
 Revoke one of the owner's remembered approvals. Later calls of that tool
 ask again. A no-op without a grant store, or for a grant someone else owns.
@@ -461,7 +461,7 @@ deliveries made elsewhere. The feed calls it again after a lost connection.
 
 > **stop**(`request`): `Promise`\<`boolean` \| `undefined`\>
 
-Defined in: [src/runner.ts:1438](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1438)
+Defined in: [src/runner.ts:1445](https://github.com/gl-pgege/kaboo-runtime/blob/main/src/runner.ts#L1445)
 
 Request cancellation of a thread's in-flight run by aborting its agent.
 

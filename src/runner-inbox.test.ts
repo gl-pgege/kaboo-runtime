@@ -191,6 +191,16 @@ describe("runs started by events", () => {
     expect(agent.inputs[0].context.at(-1)?.value).toContain("Task 7 finished");
   });
 
+  it("events for a thread that never had a conversation don't start one; the person's first message takes them", async () => {
+    const { runner, inbox, automaticAgents, personRun } = setup();
+    await runner.deliver("fresh", event("9", "Something finished"));
+    await vi.waitFor(async () => expect(await inbox.pendingThreads()).toEqual([]));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(automaticAgents).toHaveLength(0);
+    const { agent } = await personRun("fresh", "hello");
+    expect(agent.inputs[0].context.at(-1)?.value).toContain("Something finished");
+  });
+
   it("the host's enrichment adds context to every run, and knows which runs events started", async () => {
     const seen: Array<{ automatic?: boolean; events?: string[] }> = [];
     const { runner, automaticAgents, personRun } = setup({

@@ -1172,6 +1172,13 @@ export class KabooAgentRunner extends AgentRunner {
       if (state.waiting || state.automaticInARow >= (automatic.maxInARow ?? 3)) return;
       await this.hydrateThread(threadId);
       runId = randomUUID();
+      // Events for a thread that never had a conversation don't start one (there's nothing to continue, no person's
+      // tools or context): they wait for the person's first message instead.
+      if (!record.hasEvents && record.messages.length === 0) {
+        const unclaimed = await inbox.take(threadId, runId, ["pending"]);
+        if (unclaimed.length > 0) await inbox.settle(runId, "held");
+        return;
+      }
       const events = await inbox.take(threadId, runId, ["pending"]);
       if (events.length === 0 || record.running) {
         if (events.length > 0) await inbox.settle(runId, "pending");
