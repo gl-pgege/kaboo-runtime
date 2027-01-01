@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.12.1]
+
+### Added
+
+- **`@pgege/kaboo-runtime/inbox`**, an entry for services that only deliver events (a worker whose background task
+  finished): `PostgresThreadInbox`, `InMemoryThreadInbox`, `PostgresThreadFeed` and their types, without the runner,
+  so they don't need CopilotKit or AG-UI installed. The main entry was the only one, and loading it pulls in the
+  runner's peers.
+
 ## [0.12.0]
 
 ### Added
