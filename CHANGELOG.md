@@ -6,6 +6,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.12.3]
+
+### Changed
+
+- **Events never start a conversation.** Events delivered to a thread that has no conversation yet (no messages)
+  are held for the person's first message instead of starting a run with no history, tools or context: a producer
+  delivering for a chat the runner never served (a test harness, another product's client) no longer sets the agent
+  off on an empty thread.
+
 ## [0.12.2]
 
 ### Fixed
