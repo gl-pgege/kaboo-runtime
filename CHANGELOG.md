@@ -6,6 +6,37 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.12.0]
+
+### Added
+
+- **Runs started by events.** With the new `inbox` option (`PostgresThreadInbox`, or `InMemoryThreadInbox` for one
+  process) and `automatic: { agent, maxInARow?, message? }`, `runner.deliver(threadId, event)` delivers a
+  `KabooEvent` (a background task finishing, say). Once the thread is free, a run starts that opens with a user-role
+  message listing every event waiting (`eventsMessage`: "from the system, not from the person"; id `event:…`,
+  `message_meta.role: "event"` with the events). The rules:
+  - nothing starts while a run is live on any instance, or while the last run waits on the person (an interrupt, or
+    an unanswered browser tool call such as a question): events wait until they answer;
+  - events that arrive during a run start one run together after it;
+  - at most `maxInARow` runs started by events (default 3) per message or answer from the person, then events wait;
+  - a person's message takes every waiting event with it, as a context entry, and stores `kaboo.events_delivered`
+    (`EVENTS_DELIVERED_EVENT`) for the chat to show, so nothing is handled twice;
+  - an event-started run that fails before the agent answers (the host's `enrich` throws, say) holds its events for
+    the person's next message instead of trying again;
+  - each event is delivered once: taken atomically (`FOR UPDATE SKIP LOCKED`), keyed by its id, and put back if its
+    run never started.
+  Nothing polls: `deliver` notifies through the feed (`publishInbox`), a run's end starts the next, and the feed's
+  resync (and `runAllWaiting()`, called at start-up) catches events whose notice was missed.
+- **`onRunStarted`**, called once a run has claimed its thread (`automatic` says which kind), so a host can bring
+  an idle open chat along to stream it.
+- **`enrich` knows runs started by events** (`context.automatic`, `context.events`) and may add `context` entries
+  for the agent (`KabooEnrichment.context`).
+
+### Changed
+
+- `RUN_STARTED.input` keeps the browser's `tools` (it kept `context` already), so a run started by events offers the
+  agent the same tools as the person's last run.
+
 ## [0.11.1]
 
 ### Changed
