@@ -21,7 +21,9 @@ async function until(check: () => boolean | Promise<boolean>, ms = 5_000): Promi
     await wait(10);
   }
 }
-const event = (id: string): KabooEvent => ({ id, kind: "task.finished", title: `Task ${id} finished`, status: "passed" });
+// Event ids are unique across the database, so each run of these tests makes its own.
+const run = Date.now();
+const event = (id: string): KabooEvent => ({ id: `${id}-${run}`, kind: "task.finished", title: `Task ${id} finished`, status: "passed" });
 
 class CountingAgent {
   agentId = "merchant";
@@ -61,13 +63,13 @@ describe.skipIf(!dsn)("PostgresThreadInbox (DATABASE_URL)", () => {
     expect(await inbox.add(thread, event("a"))).toBe(false);
     await inbox.add(thread, event("b"));
     const [first, second] = await Promise.all([inbox.take(thread, "run-1", ["pending"]), inbox.take(thread, "run-2", ["pending"])]);
-    expect([...first, ...second].map((e) => e.id).sort()).toEqual(["a", "b"]);
+    expect([...first, ...second].map((e) => e.id).sort()).toEqual([`a-${run}`, `b-${run}`]);
     expect(first.length === 0 || second.length === 0).toBe(true);
     const runId = first.length ? "run-1" : "run-2";
     await inbox.settle(runId, "held");
     expect(await inbox.pendingThreads()).not.toContain(thread);
     expect((await inbox.take(thread, "run-3", ["pending"])).length).toBe(0);
-    expect((await inbox.take(thread, "run-3", ["held"])).map((e) => e.id)).toEqual(["a", "b"]);
+    expect((await inbox.take(thread, "run-3", ["held"])).map((e) => e.id)).toEqual([`a-${run}`, `b-${run}`]);
     await inbox.settle("run-3", "delivered");
     expect((await inbox.take(thread, "run-4", ["pending", "held"])).length).toBe(0);
   });
@@ -106,6 +108,17 @@ describe.skipIf(!dsn)("PostgresThreadInbox (DATABASE_URL)", () => {
 
     afterAll(async () => {
       for (const runner of runners) await runner.close();
+    });
+
+    it("a delivery from another service (the inbox and a notice, no runner) starts a run on instances that served nothing yet", async () => {
+      const producerInbox = new PostgresThreadInbox({ dsn: dsn! });
+      const producerFeed = new PostgresThreadFeed({ dsn: dsn!, channel });
+      const thread = `${tid}-elsewhere`;
+      await producerInbox.add(thread, event("w1"));
+      await producerFeed.publishInbox(thread, "worker");
+      await until(() => ran.some((content) => content.includes("Task w1 finished")));
+      expect(ran.filter((content) => content.includes("Task w1 finished"))).toHaveLength(1);
+      await producerFeed.close();
     });
 
     it("an event delivered on one instance starts exactly one run, and a burst becomes few runs with every event once", async () => {

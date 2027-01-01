@@ -1135,12 +1135,15 @@ export class KabooAgentRunner extends AgentRunner {
   }
 
   /**
-   * Start runs for every thread with events waiting and free to take them. Call it once the runner is up (after
-   * {@link KabooAgentRunner.hydrate}); the feed calls it again after a lost connection.
+   * Start listening to the feed for deliveries, and start runs for every thread with events waiting and free to take
+   * them. Call it once the runner is up (after {@link KabooAgentRunner.hydrate}): until then an instance hears no
+   * deliveries made elsewhere. The feed calls it again after a lost connection.
    */
   async runAllWaiting(): Promise<void> {
     if (!this.options.inbox || !this.options.automatic) return;
     try {
+      // Listening starts here, not on the first run: an instance that hasn't served a chat yet still hears deliveries.
+      await this.listenToFeed();
       for (const threadId of await this.options.inbox.pendingThreads()) void this.runWaiting(threadId);
     } catch (error) {
       this.reportStoreError(error, "*", "inbox");
